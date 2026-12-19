@@ -103,9 +103,6 @@
       border-top-left-radius: 6px;
     }
     .leaflet-control-attribution a { color: #374151 !important; }
-    .leaflet-tile-pane {
-      filter: saturate(0.22) brightness(1.03) contrast(0.95);
-    }
 
     /* Clean Flat Map Markers */
     .of-marker-wrap {
@@ -123,7 +120,7 @@
       font-weight: 600;
       color: #FFFFFF;
       border: 2px solid #FFFFFF;
-      box-shadow: 0 2px 6px rgba(17, 24, 39, 0.18);
+      box-shadow: 0 2px 6px rgba(17, 24, 39, 0.24);
       white-space: nowrap;
       transition: transform 0.12s ease;
       cursor: pointer;
@@ -134,7 +131,7 @@
     .of-marker-full { background-color: #64748B; }
     .of-marker-selected {
       transform: scale(1.1);
-      box-shadow: 0 0 0 2px #111827, 0 3px 8px rgba(17, 24, 39, 0.25);
+      box-shadow: 0 0 0 2px #111827, 0 3px 8px rgba(17, 24, 39, 0.28);
     }
 
     /* Live GPS "You are here" Dot */
@@ -872,11 +869,9 @@
       ctx.fillStyle = "#F3F4F6";
       ctx.fillRect(0, 0, 480, 280);
 
-      // Subtle dusk ground
       ctx.fillStyle = "#E5E7EB";
       ctx.fillRect(0, 195, 480, 85);
 
-      // Logs
       ctx.strokeStyle = "#78350F";
       ctx.lineWidth = 14;
       ctx.lineCap = "round";
@@ -887,7 +882,6 @@
       ctx.lineTo(300, 222);
       ctx.stroke();
 
-      // Restrained terracotta flame
       ctx.fillStyle = "#C2410C";
       ctx.beginPath();
       ctx.moveTo(240, 78);
@@ -895,7 +889,6 @@
       ctx.bezierCurveTo(198, 205, 194, 138, 240, 78);
       ctx.fill();
 
-      // Inner ochre flame
       ctx.fillStyle = "#F59E0B";
       ctx.beginPath();
       ctx.moveTo(240, 126);
@@ -1083,12 +1076,7 @@
     }
 
     /* =====================================================================
-       AWS API ADAPTER (5-ENDPOINT REST CONTRACT)
-       - GET  /spots
-       - POST /spots
-       - POST /spots/{id}/checkin
-       - POST /spots/{id}/ping       (still_burning | confirm_real | no_fire_here)
-       - POST /spots/{id}/host-action
+       AWS API ADAPTER
        ===================================================================== */
     async function fetchSpots() {
       if (!USE_MOCK) {
@@ -1357,8 +1345,9 @@
     let userCoords = null;
     let userMarker = null;
     let userAccuracyCircle = null;
+
     /* =====================================================================
-       LEAFLET MAPS (ESRI WORLD STREET MAP — NO API KEY REQUIRED)
+       LEAFLET MAPS (FULL-COLOR ESRI WORLD STREET MAP — NO API KEY REQUIRED)
        ===================================================================== */
     function initMainMap() {
       map = L.map("map", { zoomControl: true }).setView(NORTH_DELHI, 15);
@@ -1707,6 +1696,7 @@
       const pct = Math.min(100, Math.round((spot.currentCount / spot.maxCapacity) * 100));
       const nearest = isFull ? findNearestOpen(spot) : null;
       const flags = spot.fakeFlags || 0;
+      const gmapsUrl = `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(spot.lat + "," + spot.lng)}`;
 
       const body = document.getElementById("spotDetailBody");
       body.innerHTML = `
@@ -1808,6 +1798,18 @@
                    </button>`
                 : ""
             }
+
+            <a
+              href="${gmapsUrl}"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="inline-flex w-full items-center justify-center gap-1.5 rounded-lg border border-line bg-surface py-2 text-xs font-medium text-ink hover:bg-canvas transition"
+            >
+              <svg class="h-3.5 w-3.5 text-blue-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <polygon points="3 11 22 2 13 21 11 13 3 11"/>
+              </svg>
+              Get Directions in Google Maps
+            </a>
 
             <button
               id="btnStillBurning"
