@@ -1,0 +1,2424 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>OneFlame — Shared Community Bonfires</title>
+
+  <!-- Inter Font -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap"
+    rel="stylesheet"
+  />
+
+  <!-- Leaflet 1.9.4 CSS -->
+  <link
+    rel="stylesheet"
+    href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+    crossorigin=""
+  />
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Inter"', 'system-ui', '-apple-system', 'sans-serif'],
+          },
+          colors: {
+            ink: '#111827',
+            muted: '#52525B',
+            subtle: '#6B7280',
+            surface: '#FFFFFF',
+            canvas: '#F8F9FA',
+            line: '#E5E7EB',
+            ember: {
+              DEFAULT: '#C2410C',
+              hover: '#9A3412',
+              wash: '#FFF7ED',
+              border: '#FED7AA',
+            },
+            pine: {
+              text: '#15803D',
+              bg: '#F0FDF4',
+              border: '#DCFCE7',
+            },
+            ochre: {
+              text: '#92400E',
+              bg: '#FFFBEB',
+              border: '#FEF3C7',
+            },
+            danger: {
+              text: '#B91C1C',
+              bg: '#FEF2F2',
+              border: '#FECACA',
+            },
+          },
+        },
+      },
+    };
+  </script>
+
+  <style>
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      height: 100%;
+      background-color: #F8F9FA;
+      color: #111827;
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      -webkit-font-smoothing: antialiased;
+      overflow-x: hidden;
+    }
+
+    .tabular-nums { font-variant-numeric: tabular-nums; }
+
+    /* Main Leaflet Map */
+    #map {
+      width: 100%;
+      height: 100%;
+      min-height: 460px;
+      background-color: #F3F4F6;
+      z-index: 1;
+    }
+
+    /* Mini Picker Map inside Modal */
+    #miniMap {
+      width: 100%;
+      height: 170px;
+      background-color: #F3F4F6;
+      border-radius: 8px;
+      z-index: 1;
+    }
+
+    .leaflet-control-attribution {
+      background: rgba(255, 255, 255, 0.9) !important;
+      color: #6B7280 !important;
+      font-size: 10px !important;
+      border-top-left-radius: 6px;
+    }
+    .leaflet-control-attribution a { color: #374151 !important; }
+    .leaflet-tile-pane {
+      filter: saturate(0.22) brightness(1.03) contrast(0.95);
+    }
+
+    /* Clean Flat Map Markers */
+    .of-marker-wrap {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .of-marker {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 4px 8px;
+      border-radius: 9999px;
+      font-size: 11px;
+      font-weight: 600;
+      color: #FFFFFF;
+      border: 2px solid #FFFFFF;
+      box-shadow: 0 2px 6px rgba(17, 24, 39, 0.18);
+      white-space: nowrap;
+      transition: transform 0.12s ease;
+      cursor: pointer;
+    }
+    .of-marker:hover { transform: scale(1.06); }
+    .of-marker-active { background-color: #C2410C; }
+    .of-marker-ending { background-color: #B45309; }
+    .of-marker-full { background-color: #64748B; }
+    .of-marker-selected {
+      transform: scale(1.1);
+      box-shadow: 0 0 0 2px #111827, 0 3px 8px rgba(17, 24, 39, 0.25);
+    }
+
+    /* Live GPS "You are here" Dot */
+    .of-user-dot {
+      width: 14px;
+      height: 14px;
+      border-radius: 9999px;
+      background-color: #2563EB;
+      border: 2.5px solid #FFFFFF;
+      box-shadow: 0 0 0 4px rgba(37, 99, 235, 0.2);
+    }
+
+    /* Subtle Scrollbar */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: #FFFFFF; }
+    ::-webkit-scrollbar-thumb { background: #D1D5DB; border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: #9CA3AF; }
+
+    /* Modal Backdrop */
+    .modal-backdrop {
+      background: rgba(17, 24, 39, 0.42);
+    }
+  </style>
+</head>
+<body class="bg-canvas text-ink lg:h-screen lg:overflow-hidden lg:flex lg:flex-col">
+
+  <!-- =====================================================================
+       TOP HEADER BAR
+       ===================================================================== -->
+  <header class="sticky top-0 z-30 shrink-0 border-b border-line bg-surface">
+    <div class="mx-auto flex max-w-[1680px] flex-wrap items-center justify-between gap-3 px-4 py-2.5">
+      <!-- Brand -->
+      <div class="flex items-center gap-2.5">
+        <div class="flex h-8 w-8 items-center justify-center rounded-lg bg-ember text-white">
+          <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M12 2.5c1 3.2-2.5 5.2-2.5 8.5a4.5 4.5 0 0 0 9 0c0-2.5-1.5-4.5-3-6.2-.2 1.4-1 2.4-2 2.9.5-1.8.2-3.8-1.5-5.2Z"/>
+            <path d="M9.5 11c-2 1.2-3 3.1-3 5a5.5 5.5 0 0 0 11 0"/>
+          </svg>
+        </div>
+        <div class="flex items-baseline gap-2">
+          <span class="text-base font-semibold tracking-tight text-ink">OneFlame</span>
+          <span id="modeBadge" class="rounded border border-line bg-canvas px-1.5 py-0.5 text-[10px] font-medium text-subtle">Demo</span>
+        </div>
+      </div>
+
+      <!-- Inline Impact Summary + Info Tooltip -->
+      <div class="relative hidden md:flex items-center gap-4 text-xs text-muted">
+        <div class="flex items-center gap-1.5">
+          <span>Fires avoided</span>
+          <strong id="statFiresAvoided" class="font-semibold text-ink tabular-nums">4</strong>
+        </div>
+        <span class="text-line">|</span>
+        <div class="flex items-center gap-1.5">
+          <span>Wood saved</span>
+          <strong id="statWoodSaved" class="font-semibold text-ink tabular-nums">8 kg</strong>
+        </div>
+        <span class="text-line">|</span>
+        <div class="flex items-center gap-1.5">
+          <span>Est. CO₂ prevented</span>
+          <strong id="statCo2Saved" class="font-semibold text-pine-text tabular-nums">13.6 kg</strong>
+        </div>
+
+        <button
+          id="btnImpactInfo"
+          type="button"
+          aria-label="How impact is estimated"
+          class="inline-flex h-5 w-5 items-center justify-center rounded-full border border-line bg-surface text-[11px] font-medium text-subtle hover:border-ink hover:text-ink transition"
+        >
+          i
+        </button>
+
+        <!-- Impact Tooltip -->
+        <div
+          id="impactPopover"
+          class="hidden absolute right-0 top-8 z-50 w-72 rounded-[10px] border border-line bg-surface p-3.5 text-xs text-muted shadow-lg space-y-2"
+        >
+          <div class="flex items-center justify-between">
+            <span class="font-semibold text-ink">Impact estimate</span>
+            <button id="btnClosePopover" type="button" class="text-subtle hover:text-ink" aria-label="Close">
+              <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M18 6 6 18M6 6l12 12"/></svg>
+            </button>
+          </div>
+          <p class="leading-relaxed">
+            Merging multiple small fires into one shared neighborhood bonfire cuts fuel and smoke by roughly
+            <strong class="font-semibold text-ink">70%</strong>.
+          </p>
+          <ul class="space-y-1 text-[11px] text-subtle">
+            <li>• ~2 kg dry wood saved per avoided fire</li>
+            <li>• ~1.7 kg CO₂ prevented per kg dry wood</li>
+          </ul>
+        </div>
+      </div>
+
+      <!-- Right Controls: Live AQI, Smog Toggle, Host Panel, List a Spot -->
+      <div class="flex items-center gap-2">
+        <div
+          id="aqiBadge"
+          class="hidden sm:inline-flex items-center gap-1.5 rounded-lg border border-line bg-canvas px-2.5 py-1.5 text-xs font-medium text-ink tabular-nums"
+          title="Live Delhi air quality via Open-Meteo"
+        >
+          <span id="aqiDot" class="h-2 w-2 rounded-full bg-amber-500"></span>
+          <span id="aqiLabel">AQI —</span>
+        </div>
+
+        <button
+          id="btnToggleSmog"
+          type="button"
+          class="rounded-lg border border-line bg-surface px-2.5 py-1.5 text-xs font-medium text-muted hover:bg-canvas hover:text-ink transition"
+          title="Preview High-Smog Mode notice"
+        >
+          Smog notice
+        </button>
+
+        <button
+          id="btnOpenHost"
+          type="button"
+          class="rounded-lg border border-line bg-surface px-3 py-1.5 text-xs font-medium text-ink hover:bg-canvas transition"
+        >
+          Host Panel
+        </button>
+
+        <button
+          id="btnOpenCreate"
+          type="button"
+          class="rounded-lg bg-ember px-3.5 py-1.5 text-xs font-medium text-white hover:bg-ember-hover transition"
+        >
+          + List a Spot
+        </button>
+      </div>
+    </div>
+
+    <!-- Calm High-Smog Mode Notice Bar -->
+    <div
+      id="highSmogBanner"
+      class="hidden border-t border-ochre-border bg-ochre-bg px-4 py-2 text-xs text-ochre-text"
+    >
+      <div class="mx-auto flex max-w-[1680px] items-center justify-between gap-3">
+        <div class="flex items-center gap-2">
+          <svg class="h-3.5 w-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0Z"/>
+            <line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/>
+          </svg>
+          <span>
+            <strong class="font-semibold">High-Smog Mode:</strong> Air quality is poor tonight. Please join an existing nearby fire before lighting a new one.
+          </span>
+        </div>
+        <button id="btnDismissSmog" type="button" class="text-ochre-text/70 hover:text-ochre-text" aria-label="Dismiss notice">
+          <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M18 6 6 18M6 6l12 12"/></svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- =====================================================================
+       MOBILE VIEW SWITCHER
+       ===================================================================== -->
+  <div class="sticky top-[53px] z-20 flex border-b border-line bg-surface lg:hidden">
+    <button
+      id="mobTabList"
+      type="button"
+      class="flex-1 border-b-2 border-ember py-2.5 text-xs font-semibold text-ink"
+    >
+      Spots
+    </button>
+    <button
+      id="mobTabMap"
+      type="button"
+      class="flex-1 border-b-2 border-transparent py-2.5 text-xs font-medium text-subtle"
+    >
+      Map
+    </button>
+  </div>
+
+  <!-- =====================================================================
+       MAIN SPLIT WORKSPACE
+       ===================================================================== -->
+  <main id="workspaceGrid" class="mx-auto flex w-full max-w-[1680px] flex-1 min-h-0 flex-col lg:flex-row lg:overflow-hidden">
+
+    <!-- LEFT SIDEBAR (380px on Desktop) -->
+    <aside
+      id="sidebarPane"
+      class="flex w-full shrink-0 flex-col border-r border-line bg-surface lg:w-[380px] lg:h-full lg:min-h-0 lg:overflow-hidden"
+    >
+      <!-- LIST VIEW -->
+      <div id="sidebarListView" class="flex flex-1 min-h-0 flex-col overflow-hidden">
+        <!-- Filters -->
+        <div class="shrink-0 border-b border-line px-4 py-3">
+          <div id="filterBar" class="flex flex-wrap gap-1.5">
+            <button type="button" data-filter="ALL" class="filter-chip rounded-lg bg-ink px-2.5 py-1 text-xs font-medium text-white transition">All</button>
+            <button type="button" data-filter="OPEN" class="filter-chip rounded-lg border border-line bg-surface px-2.5 py-1 text-xs font-medium text-muted hover:bg-canvas transition">Open</button>
+            <button type="button" data-filter="CHRISTMAS" class="filter-chip rounded-lg border border-line bg-surface px-2.5 py-1 text-xs font-medium text-muted hover:bg-canvas transition">Christmas</button>
+            <button type="button" data-filter="CLEAN" class="filter-chip rounded-lg border border-line bg-surface px-2.5 py-1 text-xs font-medium text-muted hover:bg-canvas transition">Clean Burn</button>
+          </div>
+          <div class="mt-2.5 flex items-center justify-between text-[11px] text-subtle">
+            <span id="locationLabel">North Delhi</span>
+            <span id="spotListCount" class="tabular-nums">0 spots</span>
+          </div>
+        </div>
+
+        <!-- Scrollable Spot Cards -->
+        <div id="spotListContainer" class="flex-1 min-h-0 overflow-y-auto pt-2 divide-y divide-line"></div>
+
+        <!-- Minimal Footer -->
+        <footer class="shrink-0 border-t border-line bg-canvas px-4 py-2.5 text-[11px] text-subtle">
+          WeMakeDevs Winter Hacks (AWS) · AQI by
+          <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer" class="underline hover:text-ink">Open-Meteo</a>
+        </footer>
+      </div>
+
+      <!-- SPOT DETAIL VIEW (Replaces list cleanly when a spot is selected) -->
+      <div id="sidebarDetailView" class="hidden flex-1 min-h-0 flex-col overflow-hidden">
+        <div class="shrink-0 flex items-center justify-between border-b border-line px-4 py-3">
+          <button
+            id="btnBackToList"
+            type="button"
+            class="inline-flex items-center gap-1.5 text-xs font-medium text-muted hover:text-ink transition"
+          >
+            <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M19 12H5M12 19l-7-7 7-7"/>
+            </svg>
+            Back to spots
+          </button>
+          <span id="detailAccessBadge" class="rounded border border-line bg-canvas px-2 py-0.5 text-[11px] font-medium text-muted"></span>
+        </div>
+        <div id="spotDetailBody" class="flex-1 overflow-y-auto p-4 space-y-4"></div>
+      </div>
+    </aside>
+
+    <!-- RIGHT MAP AREA -->
+    <section id="mapPane" class="relative hidden flex-1 lg:block lg:h-full">
+      <div id="map"></div>
+
+      <!-- Live GPS Button -->
+      <button
+        id="btnLocateMe"
+        type="button"
+        class="absolute top-3 right-3 z-[400] inline-flex items-center gap-1.5 rounded-lg border border-line bg-surface/95 px-3 py-1.5 text-xs font-medium text-ink shadow-sm hover:bg-canvas transition"
+        title="Show my live GPS location"
+      >
+        <svg class="h-3.5 w-3.5 text-blue-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="12" cy="12" r="3"/>
+          <path d="M12 2v3M12 19v3M2 12h3M19 12h3"/>
+        </svg>
+        <span id="locateMeLabel">Locate me</span>
+      </button>
+
+      <!-- Quiet Map Legend -->
+      <div class="pointer-events-none absolute bottom-5 left-4 z-[400] flex items-center gap-3.5 rounded-lg border border-line bg-surface/95 px-3 py-1.5 text-[11px] text-muted shadow-sm">
+        <span class="flex items-center gap-1.5"><span class="h-2 w-2 rounded-full bg-ember"></span>Active</span>
+        <span class="flex items-center gap-1.5"><span class="h-2 w-2 rounded-full bg-amber-600"></span>Ending soon</span>
+        <span class="flex items-center gap-1.5"><span class="h-2 w-2 rounded-full bg-gray-400"></span>Full</span>
+      </div>
+    </section>
+  </main>
+
+  <!-- =====================================================================
+       MODAL 1: 3-TAP "I'M COMING" CHECK-IN
+       ===================================================================== -->
+  <div id="modalCheckin" class="modal-backdrop fixed inset-0 z-[1000] hidden items-center justify-center p-4">
+    <div class="w-full max-w-md rounded-[10px] border border-line bg-surface p-5 shadow-xl space-y-4">
+      <div class="flex items-start justify-between gap-2">
+        <div>
+          <h3 class="text-base font-semibold text-ink">I'm Coming</h3>
+          <p id="checkinSubtitle" class="mt-0.5 text-xs text-subtle"></p>
+        </div>
+        <button type="button" data-close-modal="modalCheckin" class="rounded p-1 text-subtle hover:bg-canvas hover:text-ink" aria-label="Close">
+          <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M18 6 6 18M6 6l12 12"/></svg>
+        </button>
+      </div>
+
+      <form id="checkinForm" class="space-y-4">
+        <input type="hidden" id="checkinSpotId" />
+
+        <!-- Step 1: First Name -->
+        <div>
+          <label for="checkinName" class="mb-1.5 block text-xs font-medium text-ink">
+            1. First name <span class="font-normal text-subtle">(No account required)</span>
+          </label>
+          <input
+            id="checkinName"
+            type="text"
+            maxlength="24"
+            placeholder="e.g. Aarav"
+            required
+            class="w-full rounded-lg border border-line bg-surface px-3 py-2 text-sm text-ink placeholder-gray-400 focus:border-ink focus:outline-none"
+          />
+        </div>
+
+        <!-- Step 2: ETA -->
+        <div>
+          <label class="mb-1.5 block text-xs font-medium text-ink">2. Estimated arrival</label>
+          <div class="grid grid-cols-3 gap-2">
+            <button type="button" data-eta="5 mins" class="eta-btn rounded-lg border border-line bg-surface py-2 text-xs font-medium text-muted hover:bg-canvas transition">5 mins</button>
+            <button type="button" data-eta="10 mins" class="eta-btn rounded-lg border border-ink bg-ink py-2 text-xs font-medium text-white transition">10 mins</button>
+            <button type="button" data-eta="20+ mins" class="eta-btn rounded-lg border border-line bg-surface py-2 text-xs font-medium text-muted hover:bg-canvas transition">20+ mins</button>
+          </div>
+        </div>
+
+        <!-- Step 3: Bringing / Wish List -->
+        <div>
+          <label class="mb-1.5 block text-xs font-medium text-ink">3. Bringing or contributing</label>
+          <div id="checkinBringingChips" class="flex flex-wrap gap-1.5"></div>
+        </div>
+
+        <button
+          type="submit"
+          class="w-full rounded-lg bg-ember py-2.5 text-sm font-medium text-white hover:bg-ember-hover transition"
+        >
+          Confirm spot
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- =====================================================================
+       MODAL 2: "+ LIST A SPOT"
+       ===================================================================== -->
+  <div id="modalCreate" class="modal-backdrop fixed inset-0 z-[1000] hidden items-center justify-center p-4 overflow-y-auto">
+    <div class="my-auto w-full max-w-lg rounded-[10px] border border-line bg-surface p-5 shadow-xl space-y-4 max-h-[92vh] overflow-y-auto">
+      <div class="flex items-start justify-between gap-2">
+        <div>
+          <h3 class="text-base font-semibold text-ink">List a Bonfire Spot</h3>
+          <p class="mt-0.5 text-xs text-subtle">
+            We check within 500m first so neighbors can merge fires and reduce smoke.
+          </p>
+        </div>
+        <button type="button" data-close-modal="modalCreate" class="rounded p-1 text-subtle hover:bg-canvas hover:text-ink" aria-label="Close">
+          <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M18 6 6 18M6 6l12 12"/></svg>
+        </button>
+      </div>
+
+      <form id="createForm" class="space-y-3.5">
+        <!-- Mini Interactive Map Picker -->
+        <div class="space-y-1.5">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <label class="text-xs font-medium text-ink">Location (click map to place pin)</label>
+            <div class="flex items-center gap-2">
+              <button
+                id="btnUseGpsCreate"
+                type="button"
+                class="rounded border border-line bg-surface px-2 py-0.5 text-[11px] font-medium text-ink hover:bg-canvas transition"
+              >
+                Use my GPS
+              </button>
+              <span id="miniCoordsReadout" class="text-[11px] text-subtle tabular-nums">28.69000, 77.21000</span>
+            </div>
+          </div>
+          <div id="miniMap" class="border border-line"></div>
+          <input type="hidden" id="cLat" value="28.6900" />
+          <input type="hidden" id="cLng" value="77.2100" />
+        </div>
+
+        <!-- Title -->
+        <div>
+          <label for="cTitle" class="mb-1 block text-xs font-medium text-ink">Spot title</label>
+          <input
+            id="cTitle"
+            type="text"
+            placeholder="e.g. Gate 2 Warmth & Chai Circle"
+            required
+            class="w-full rounded-lg border border-line bg-surface px-3 py-2 text-xs text-ink placeholder-gray-400 focus:border-ink focus:outline-none"
+          />
+        </div>
+
+        <!-- Area + Vibe -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          <div>
+            <label for="cArea" class="mb-1 block text-xs font-medium text-ink">Area label</label>
+            <input
+              id="cArea"
+              type="text"
+              placeholder="e.g. Near Park Gate 2"
+              required
+              class="w-full rounded-lg border border-line bg-surface px-3 py-2 text-xs text-ink placeholder-gray-400 focus:border-ink focus:outline-none"
+            />
+          </div>
+          <div>
+            <label for="cVibe" class="mb-1 block text-xs font-medium text-ink">Vibe</label>
+            <select id="cVibe" class="w-full rounded-lg border border-line bg-surface px-3 py-2 text-xs text-ink focus:border-ink focus:outline-none">
+              <option value="Christmas Hangout">Christmas Hangout</option>
+              <option value="Chill Acoustic">Chill Acoustic</option>
+              <option value="Chai & Stories">Chai &amp; Stories</option>
+              <option value="Just Warmth">Just Warmth</option>
+              <option value="Study Break">Study Break</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Access Tier + Fuel Type -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          <div>
+            <label for="cAccess" class="mb-1 block text-xs font-medium text-ink">Access tier</label>
+            <select id="cAccess" class="w-full rounded-lg border border-line bg-surface px-3 py-2 text-xs text-ink focus:border-ink focus:outline-none">
+              <option value="Public">Public</option>
+              <option value="Campus">Campus</option>
+              <option value="Society">Society</option>
+            </select>
+          </div>
+          <div>
+            <label for="cFuel" class="mb-1 block text-xs font-medium text-ink">Fuel type</label>
+            <select id="cFuel" class="w-full rounded-lg border border-line bg-surface px-3 py-2 text-xs text-ink focus:border-ink focus:outline-none">
+              <option value="Dry Wood">Dry Wood</option>
+              <option value="Eco-Briquettes">Eco-Briquettes</option>
+              <option value="Smokeless Coal">Smokeless Coal</option>
+              <option value="Outdoor Heater">Outdoor Heater</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Live Camera Proof -->
+        <div class="rounded-lg border border-line bg-canvas p-3 space-y-2">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <label for="cPhotoInput" class="text-xs font-medium text-ink">
+              Live camera photo <span class="font-normal text-subtle">(no gallery uploads)</span>
+            </label>
+            <button
+              type="button"
+              id="btnSampleSnap"
+              class="rounded border border-line bg-surface px-2 py-1 text-[11px] font-medium text-muted hover:text-ink transition"
+            >
+              Attach sample fire photo
+            </button>
+          </div>
+          <input
+            id="cPhotoInput"
+            type="file"
+            accept="image/*"
+            capture="environment"
+            class="block w-full text-[11px] text-subtle file:mr-2.5 file:rounded-md file:border file:border-line file:bg-surface file:px-2.5 file:py-1 file:text-xs file:font-medium file:text-ink hover:file:bg-gray-100 cursor-pointer"
+          />
+          <div id="photoPreviewWrap" class="hidden items-center gap-3 pt-1">
+            <img id="photoPreviewImg" alt="Live fire preview" class="h-14 w-20 rounded border border-line object-cover" />
+            <div class="text-[11px]">
+              <div class="font-medium text-pine-text">Live photo attached</div>
+              <button type="button" id="btnRemovePhoto" class="mt-0.5 text-danger-text underline">Remove</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- People, Capacity, Duration -->
+        <div class="grid grid-cols-3 gap-2">
+          <div>
+            <label for="cStartPeople" class="mb-1 block text-xs font-medium text-ink">Starting people</label>
+            <input id="cStartPeople" type="number" min="1" max="50" value="3" required class="w-full rounded-lg border border-line bg-surface px-2.5 py-2 text-xs text-ink tabular-nums" />
+          </div>
+          <div>
+            <label for="cMaxCap" class="mb-1 block text-xs font-medium text-ink">Max capacity</label>
+            <input id="cMaxCap" type="number" min="2" max="50" value="10" required class="w-full rounded-lg border border-line bg-surface px-2.5 py-2 text-xs text-ink tabular-nums" />
+          </div>
+          <div>
+            <label class="mb-1 block text-xs font-medium text-ink">Duration</label>
+            <div class="grid grid-cols-3 gap-1">
+              <button type="button" data-dur="60" class="dur-btn rounded-lg border border-line bg-surface py-2 text-[11px] font-medium text-muted">60m</button>
+              <button type="button" data-dur="120" class="dur-btn rounded-lg border border-ink bg-ink py-2 text-[11px] font-medium text-white">120m</button>
+              <button type="button" data-dur="180" class="dur-btn rounded-lg border border-line bg-surface py-2 text-[11px] font-medium text-muted">180m</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Wish List -->
+        <div>
+          <label class="mb-1.5 block text-xs font-medium text-ink">Wish list (optional)</label>
+          <div class="flex flex-wrap gap-2 text-xs text-muted">
+            <label class="flex items-center gap-1.5 rounded-lg border border-line bg-surface px-2.5 py-1.5 cursor-pointer">
+              <input type="checkbox" class="c-wish accent-ember" value="Dry Wood" checked /> Dry Wood
+            </label>
+            <label class="flex items-center gap-1.5 rounded-lg border border-line bg-surface px-2.5 py-1.5 cursor-pointer">
+              <input type="checkbox" class="c-wish accent-ember" value="Chai / Cups" checked /> Chai / Cups
+            </label>
+            <label class="flex items-center gap-1.5 rounded-lg border border-line bg-surface px-2.5 py-1.5 cursor-pointer">
+              <input type="checkbox" class="c-wish accent-ember" value="Peanuts" /> Peanuts
+            </label>
+            <label class="flex items-center gap-1.5 rounded-lg border border-line bg-surface px-2.5 py-1.5 cursor-pointer">
+              <input type="checkbox" class="c-wish accent-ember" value="Guitar" /> Guitar
+            </label>
+          </div>
+        </div>
+
+        <!-- Host Note -->
+        <div>
+          <label for="cHostNote" class="mb-1 block text-xs font-medium text-ink">Host note (optional)</label>
+          <input
+            id="cHostNote"
+            type="text"
+            placeholder="e.g. Bring a mug for tea, everyone welcome"
+            class="w-full rounded-lg border border-line bg-surface px-3 py-2 text-xs text-ink placeholder-gray-400 focus:border-ink focus:outline-none"
+          />
+        </div>
+
+        <button
+          type="submit"
+          class="w-full rounded-lg bg-ember py-2.5 text-sm font-medium text-white hover:bg-ember-hover transition"
+        >
+          Check nearby fires &amp; list spot
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- =====================================================================
+       MODAL 3: 500m "MERGE BEFORE YOU LIGHT"
+       ===================================================================== -->
+  <div id="modalMerge" class="modal-backdrop fixed inset-0 z-[1100] hidden items-center justify-center p-4">
+    <div class="w-full max-w-md rounded-[10px] border border-line bg-surface p-5 shadow-xl space-y-4">
+      <div>
+        <span class="inline-block rounded border border-ochre-border bg-ochre-bg px-2 py-0.5 text-[11px] font-medium text-ochre-text">
+          Merge Before You Light
+        </span>
+        <h3 id="mergeHeading" class="mt-2 text-base font-semibold text-ink">
+          There is already an active bonfire nearby
+        </h3>
+        <p class="mt-1 text-xs text-muted leading-relaxed">
+          Joining an existing fire uses roughly <strong class="font-semibold text-ink">70% less fuel &amp; smoke</strong> than lighting a second one.
+        </p>
+      </div>
+
+      <div id="mergeCompareCard" class="rounded-lg border border-line bg-canvas p-3 text-xs text-muted space-y-1"></div>
+
+      <div class="flex flex-col gap-2">
+        <button
+          id="btnMergeJoin"
+          type="button"
+          class="w-full rounded-lg bg-ember py-2.5 text-xs font-medium text-white hover:bg-ember-hover transition"
+        >
+          Join existing fire instead
+        </button>
+        <button
+          id="btnMergeStartAnyway"
+          type="button"
+          class="w-full rounded-lg border border-line bg-surface py-2 text-xs font-medium text-muted hover:bg-canvas hover:text-ink transition"
+        >
+          List separately anyway
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- =====================================================================
+       MODAL 4: SPOT CREATED (HOST PIN)
+       ===================================================================== -->
+  <div id="modalCreated" class="modal-backdrop fixed inset-0 z-[1100] hidden items-center justify-center p-4">
+    <div class="w-full max-w-sm rounded-[10px] border border-line bg-surface p-5 text-center shadow-xl space-y-4">
+      <div>
+        <h3 class="text-base font-semibold text-ink">Spot listed</h3>
+        <p class="mt-1 text-xs text-subtle">
+          Save this 4-digit Host PIN to update or close your spot later.
+        </p>
+      </div>
+      <div class="rounded-lg border border-line bg-canvas py-4">
+        <div id="createdSpotTitle" class="text-xs font-medium text-muted"></div>
+        <div id="createdPinCode" class="mt-1 text-3xl font-semibold tracking-[0.28em] text-ink tabular-nums">0000</div>
+      </div>
+      <div class="flex flex-col gap-2">
+        <button
+          id="btnOpenHostAfterCreate"
+          type="button"
+          class="w-full rounded-lg bg-ink py-2.5 text-xs font-medium text-white hover:bg-gray-800 transition"
+        >
+          Open Host Panel
+        </button>
+        <button
+          type="button"
+          data-close-modal="modalCreated"
+          class="w-full rounded-lg border border-line py-2 text-xs font-medium text-muted hover:bg-canvas"
+        >
+          Back to map
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- =====================================================================
+       MODAL 5: HOST PANEL
+       ===================================================================== -->
+  <div id="modalHost" class="modal-backdrop fixed inset-0 z-[1000] hidden items-center justify-center p-4 overflow-y-auto">
+    <div class="my-auto w-full max-w-md rounded-[10px] border border-line bg-surface p-5 shadow-xl space-y-4 max-h-[92vh] overflow-y-auto">
+      <div class="flex items-start justify-between gap-2">
+        <div>
+          <h3 class="text-base font-semibold text-ink">Host Panel</h3>
+          <p class="mt-0.5 text-xs text-subtle">Enter your 4-digit Host PIN to manage your spot.</p>
+        </div>
+        <button type="button" data-close-modal="modalHost" class="rounded p-1 text-subtle hover:bg-canvas hover:text-ink" aria-label="Close">
+          <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M18 6 6 18M6 6l12 12"/></svg>
+        </button>
+      </div>
+
+      <form id="hostUnlockForm" class="flex gap-2">
+        <input
+          id="hostPinInput"
+          type="text"
+          maxlength="4"
+          inputmode="numeric"
+          placeholder="4-digit PIN"
+          required
+          class="flex-1 rounded-lg border border-line bg-surface px-3 py-2 text-sm tracking-widest text-ink tabular-nums placeholder-gray-400 focus:border-ink focus:outline-none"
+        />
+        <button
+          type="submit"
+          class="rounded-lg bg-ink px-4 py-2 text-xs font-medium text-white hover:bg-gray-800 transition"
+        >
+          Unlock
+        </button>
+      </form>
+
+      <div id="hostHelperBar" class="text-[11px] text-subtle">
+        Demo PIN: <strong class="font-semibold text-ink tabular-nums">4821</strong> (Park Gate 2 Christmas Bonfire)
+      </div>
+
+      <div id="hostPanelBody" class="hidden space-y-3.5"></div>
+    </div>
+  </div>
+
+  <!-- =====================================================================
+       TOAST CONTAINER
+       ===================================================================== -->
+  <div id="toastContainer" class="pointer-events-none fixed bottom-5 right-5 z-[1200] flex max-w-xs flex-col gap-2"></div>
+
+  <!-- Leaflet 1.9.4 JS -->
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+
+  <script>
+    /* =====================================================================
+       AWS API CONFIGURATION
+       Connected to live OneFlame AWS API Gateway (HTTP API -> Lambda -> DynamoDB)
+       ===================================================================== */
+    const USE_MOCK = false;
+    const API_BASE_URL = "https://m9sotgqaz3.execute-api.ap-southeast-2.amazonaws.com";
+
+    /* =====================================================================
+       CONSTANTS & UTILITIES
+       ===================================================================== */
+    const NORTH_DELHI = [28.6900, 77.2100];
+    const ESRI_TILE_URL = "https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}";
+    const ESRI_ATTRIBUTION = "Tiles &copy; Esri &mdash; Source: Esri, DeLorme, NAVTEQ, USGS, Intermap, iPC, NRCAN, Esri Japan, METI, Esri China (Hong Kong), Esri (Thailand), TomTom, 2012";
+    const CLEAN_FUELS = new Set(["Dry Wood", "Eco-Briquettes", "Smokeless Coal", "Outdoor Heater"]);
+    const STORAGE_SPOTS = "oneflame_light_spots_v2";
+    const STORAGE_IMPACT = "oneflame_light_impact_v2";
+    const STORAGE_PINS = "oneflame_light_session_pins_v2";
+    const STORAGE_DEVICE = "oneflame_light_device_v2";
+
+    function nowSec() {
+      return Math.floor(Date.now() / 1000);
+    }
+
+    function openModal(id) {
+      const el = document.getElementById(id);
+      if (!el) return;
+      el.classList.remove("hidden");
+      el.classList.add("flex");
+    }
+
+    function closeModal(id) {
+      const el = document.getElementById(id);
+      if (!el) return;
+      el.classList.add("hidden");
+      el.classList.remove("flex");
+    }
+
+    function showToast(message, type = "info") {
+      const container = document.getElementById("toastContainer");
+      if (!container) return;
+      const el = document.createElement("div");
+      const tone =
+        type === "error"
+          ? "border-danger-border bg-danger-bg text-danger-text"
+          : type === "success"
+          ? "border-pine-border bg-pine-bg text-pine-text"
+          : "border-line bg-surface text-ink";
+      el.className = `pointer-events-auto rounded-lg border px-3.5 py-2.5 text-xs font-medium shadow-md transition-opacity duration-200 ${tone}`;
+      el.textContent = message;
+      container.appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = "0";
+        setTimeout(() => el.remove(), 220);
+      }, 3200);
+    }
+
+    function escapeHtml(str) {
+      return String(str ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+    }
+
+    function getDeviceId() {
+      let id = localStorage.getItem(STORAGE_DEVICE);
+      if (!id) {
+        id = "dev-" + Math.random().toString(36).slice(2, 10);
+        localStorage.setItem(STORAGE_DEVICE, id);
+      }
+      return id;
+    }
+
+    function haversineMeters(lat1, lng1, lat2, lng2) {
+      const R = 6371000;
+      const toRad = (d) => (d * Math.PI) / 180;
+      const dLat = toRad(lat2 - lat1);
+      const dLng = toRad(lng2 - lng1);
+      const a =
+        Math.sin(dLat / 2) ** 2 +
+        Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLng / 2) ** 2;
+      return 2 * R * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+    }
+
+    function formatCountdown(expiresAt) {
+      const diff = expiresAt - nowSec();
+      if (diff <= 0) return "Ended";
+      const mins = Math.floor(diff / 60);
+      const hrs = Math.floor(mins / 60);
+      const rem = mins % 60;
+      const secs = diff % 60;
+      if (hrs > 0) return `${hrs}h ${rem}m left`;
+      if (mins > 0) return `${mins}m ${String(secs).padStart(2, "0")}s left`;
+      return `${secs}s left`;
+    }
+
+    function formatAgo(ts) {
+      const mins = Math.max(0, Math.floor((nowSec() - ts) / 60));
+      if (mins < 1) return "just now";
+      if (mins === 1) return "1 min ago";
+      return `${mins} mins ago`;
+    }
+
+    /**
+     * Clean minimal canvas illustration for the "Attach sample fire photo" button.
+     */
+    function generateSampleFirePhoto() {
+      const c = document.createElement("canvas");
+      c.width = 480;
+      c.height = 280;
+      const ctx = c.getContext("2d");
+
+      ctx.fillStyle = "#F3F4F6";
+      ctx.fillRect(0, 0, 480, 280);
+
+      // Subtle dusk ground
+      ctx.fillStyle = "#E5E7EB";
+      ctx.fillRect(0, 195, 480, 85);
+
+      // Logs
+      ctx.strokeStyle = "#78350F";
+      ctx.lineWidth = 14;
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      ctx.moveTo(175, 222);
+      ctx.lineTo(305, 200);
+      ctx.moveTo(180, 200);
+      ctx.lineTo(300, 222);
+      ctx.stroke();
+
+      // Restrained terracotta flame
+      ctx.fillStyle = "#C2410C";
+      ctx.beginPath();
+      ctx.moveTo(240, 78);
+      ctx.bezierCurveTo(286, 138, 282, 205, 240, 210);
+      ctx.bezierCurveTo(198, 205, 194, 138, 240, 78);
+      ctx.fill();
+
+      // Inner ochre flame
+      ctx.fillStyle = "#F59E0B";
+      ctx.beginPath();
+      ctx.moveTo(240, 126);
+      ctx.bezierCurveTo(264, 162, 262, 202, 240, 205);
+      ctx.bezierCurveTo(218, 202, 216, 162, 240, 126);
+      ctx.fill();
+
+      ctx.fillStyle = "#111827";
+      ctx.font = "500 12px Inter, sans-serif";
+      ctx.fillText("Sample live camera snapshot", 16, 28);
+
+      return c.toDataURL("image/jpeg", 0.8);
+    }
+
+    /* =====================================================================
+       PRE-LOADED REALISTIC SAMPLE SPOTS (MOCK DATA)
+       ===================================================================== */
+    function createInitialMockSpots() {
+      const now = nowSec();
+      return [
+        {
+          id: "sp-gate2",
+          title: "Park Gate 2 Christmas Bonfire",
+          areaLabel: "Near Park Gate 2",
+          lat: 28.6914,
+          lng: 77.2116,
+          vibe: "Christmas Hangout",
+          accessTier: "Public",
+          fuelType: "Dry Wood",
+          cleanBurn: true,
+          verified: true,
+          confirmations: 3,
+          fakeFlags: 0,
+          status: "ACTIVE",
+          currentCount: 5,
+          maxCapacity: 10,
+          expiresAt: now + 75 * 60,
+          lastConfirmedAt: now - 5 * 60,
+          hostReply: "Yes, 1+ hr left",
+          stillBurningPings: 1,
+          wishList: ["Dry Wood", "Chai / Cups", "Peanuts", "Guitar"],
+          hostNote: "Warm tea and peanuts available. Everyone welcome.",
+          incomingGuests: [
+            { name: "Aman", eta: "10 mins", bringing: "Peanuts" },
+            { name: "Riya", eta: "5 mins", bringing: "Chai / Cups" }
+          ],
+          photoUrl: generateSampleFirePhoto(),
+          photoTimestamp: now - 5 * 60,
+          hostPin: "4821"
+        },
+        {
+          id: "sp-hostel",
+          title: "Hostel Lawn Eco-Fire",
+          areaLabel: "Central Hostel Lawn",
+          lat: 28.6938,
+          lng: 77.2145,
+          vibe: "Chill Acoustic",
+          accessTier: "Campus",
+          fuelType: "Eco-Briquettes",
+          cleanBurn: true,
+          verified: true,
+          confirmations: 2,
+          fakeFlags: 0,
+          status: "ACTIVE",
+          currentCount: 7,
+          maxCapacity: 8,
+          expiresAt: now + 100 * 60,
+          lastConfirmedAt: now - 8 * 60,
+          hostReply: "Yes, 1+ hr left",
+          stillBurningPings: 0,
+          wishList: ["Chai / Cups", "Guitar", "Peanuts"],
+          hostNote: "Low-smoke eco-briquettes. One spot left.",
+          incomingGuests: [
+            { name: "Kabir", eta: "5 mins", bringing: "Guitar" }
+          ],
+          photoUrl: null,
+          photoTimestamp: null,
+          hostPin: "3190"
+        },
+        {
+          id: "sp-gate4",
+          title: "Gate 4 Chai Circle",
+          areaLabel: "Gate 4 Corner",
+          lat: 28.6876,
+          lng: 77.2074,
+          vibe: "Chai & Stories",
+          accessTier: "Public",
+          fuelType: "Dry Wood",
+          cleanBurn: true,
+          verified: false,
+          confirmations: 0,
+          fakeFlags: 0,
+          status: "ENDING_SOON",
+          currentCount: 4,
+          maxCapacity: 10,
+          expiresAt: now + 20 * 60,
+          lastConfirmedAt: now - 12 * 60,
+          hostReply: "Ending in 20 mins",
+          stillBurningPings: 0,
+          wishList: ["Dry Wood", "Chai / Cups"],
+          hostNote: "Quick warmth stop near the market gate.",
+          incomingGuests: [],
+          photoUrl: null,
+          photoTimestamp: null,
+          hostPin: "6504"
+        },
+        {
+          id: "sp-blockc",
+          title: "Block C Terrace Fire",
+          areaLabel: "Block C Sector",
+          lat: 28.6922,
+          lng: 77.2058,
+          vibe: "Just Warmth",
+          accessTier: "Society",
+          fuelType: "Smokeless Coal",
+          cleanBurn: true,
+          verified: true,
+          confirmations: 4,
+          fakeFlags: 0,
+          status: "FULL",
+          currentCount: 10,
+          maxCapacity: 10,
+          expiresAt: now + 55 * 60,
+          lastConfirmedAt: now - 4 * 60,
+          hostReply: "Yes, 1+ hr left",
+          stillBurningPings: 0,
+          wishList: ["Peanuts", "Chai / Cups"],
+          hostNote: "Full for tonight — please check nearby open spots.",
+          incomingGuests: [
+            { name: "Neha", eta: "10 mins", bringing: "Peanuts" }
+          ],
+          photoUrl: null,
+          photoTimestamp: null,
+          hostPin: "8812"
+        }
+      ];
+    }
+
+    function loadMockSpots() {
+      try {
+        const raw = localStorage.getItem(STORAGE_SPOTS);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+        }
+      } catch (_) {}
+      const seeded = createInitialMockSpots();
+      saveMockSpots(seeded);
+      return seeded;
+    }
+
+    function saveMockSpots(list) {
+      try { localStorage.setItem(STORAGE_SPOTS, JSON.stringify(list)); } catch (_) {}
+    }
+
+    function loadMockImpact() {
+      try {
+        const raw = localStorage.getItem(STORAGE_IMPACT);
+        if (raw) return JSON.parse(raw);
+      } catch (_) {}
+      const init = { firesAvoided: 4, woodSavedKg: 8, co2SavedKg: 13.6 };
+      saveMockImpact(init);
+      return init;
+    }
+
+    function saveMockImpact(imp) {
+      imp.woodSavedKg = Number((imp.firesAvoided * 2).toFixed(1));
+      imp.co2SavedKg = Number((imp.woodSavedKg * 1.7).toFixed(1));
+      try { localStorage.setItem(STORAGE_IMPACT, JSON.stringify(imp)); } catch (_) {}
+      return imp;
+    }
+
+    function getSessionPins() {
+      try {
+        return JSON.parse(localStorage.getItem(STORAGE_PINS) || "[]");
+      } catch (_) {
+        return [];
+      }
+    }
+
+    function rememberSessionPin(pin, title) {
+      const list = getSessionPins().filter((x) => x.pin !== pin);
+      list.unshift({ pin, title });
+      try { localStorage.setItem(STORAGE_PINS, JSON.stringify(list.slice(0, 5))); } catch (_) {}
+    }
+
+    /* =====================================================================
+       AWS API ADAPTER (5-ENDPOINT REST CONTRACT)
+       - GET  /spots
+       - POST /spots
+       - POST /spots/{id}/checkin
+       - POST /spots/{id}/ping       (still_burning | confirm_real | no_fire_here)
+       - POST /spots/{id}/host-action
+       ===================================================================== */
+    async function fetchSpots() {
+      if (!USE_MOCK) {
+        const res = await fetch(`${API_BASE_URL}/spots`);
+        if (!res.ok) throw new Error(`GET /spots failed (${res.status})`);
+        return res.json();
+      }
+      const now = nowSec();
+      const active = loadMockSpots().filter((s) => s.status !== "ENDED" && s.expiresAt > now);
+      return { spots: active, impact: loadMockImpact() };
+    }
+
+    async function createSpot(payload) {
+      if (!USE_MOCK) {
+        const res = await fetch(`${API_BASE_URL}/spots`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload)
+        });
+        if (!res.ok) throw new Error(`POST /spots failed (${res.status})`);
+        return res.json();
+      }
+      const now = nowSec();
+      const all = loadMockSpots();
+      const hostPin = String(Math.floor(1000 + Math.random() * 9000));
+      const spot = {
+        id: "sp-" + Math.random().toString(36).slice(2, 8),
+        title: payload.title.trim(),
+        areaLabel: payload.areaLabel.trim(),
+        lat: Number(payload.lat),
+        lng: Number(payload.lng),
+        vibe: payload.vibe,
+        accessTier: payload.accessTier,
+        fuelType: payload.fuelType,
+        cleanBurn: CLEAN_FUELS.has(payload.fuelType),
+        verified: false,
+        confirmations: 0,
+        fakeFlags: 0,
+        status: payload.currentCount >= payload.maxCapacity ? "FULL" : "ACTIVE",
+        currentCount: Number(payload.currentCount),
+        maxCapacity: Number(payload.maxCapacity),
+        expiresAt: now + Number(payload.durationMinutes || 120) * 60,
+        lastConfirmedAt: now,
+        hostReply: "Just lit",
+        stillBurningPings: 0,
+        wishList: payload.wishList || [],
+        hostNote: (payload.hostNote || "").trim(),
+        incomingGuests: [],
+        photoUrl: payload.photoUrl || null,
+        photoTimestamp: payload.photoUrl ? now : null,
+        hostPin
+      };
+      all.unshift(spot);
+      saveMockSpots(all);
+      return { spot, hostPin };
+    }
+
+    async function checkInSpot(id, body) {
+      if (!USE_MOCK) {
+        const res = await fetch(`${API_BASE_URL}/spots/${encodeURIComponent(id)}/checkin`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(body)
+        });
+        if (!res.ok) throw new Error(`Check-in failed (${res.status})`);
+        return res.json();
+      }
+      const all = loadMockSpots();
+      const spot = all.find((s) => s.id === id);
+      if (!spot) throw new Error("Spot not found");
+      if (spot.status === "FULL" || spot.currentCount >= spot.maxCapacity) {
+        throw new Error("Spot is full");
+      }
+      spot.currentCount += 1;
+      spot.incomingGuests.push({
+        name: body.name.trim(),
+        eta: body.eta,
+        bringing: body.bringing
+      });
+      if (spot.currentCount >= spot.maxCapacity) spot.status = "FULL";
+      saveMockSpots(all);
+
+      const imp = loadMockImpact();
+      imp.firesAvoided += 1;
+      saveMockImpact(imp);
+      return { spot, impact: imp };
+    }
+
+    async function pingSpot(id) {
+      if (!USE_MOCK) {
+        const res = await fetch(`${API_BASE_URL}/spots/${encodeURIComponent(id)}/ping`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ type: "still_burning", deviceId: getDeviceId() })
+        });
+        if (!res.ok) throw new Error(`Ping failed (${res.status})`);
+        return res.json();
+      }
+      const all = loadMockSpots();
+      const spot = all.find((s) => s.id === id);
+      if (!spot) throw new Error("Spot not found");
+      spot.stillBurningPings = (spot.stillBurningPings || 0) + 1;
+      saveMockSpots(all);
+      return { spot };
+    }
+
+    async function verifySpot(id) {
+      if (!USE_MOCK) {
+        const res = await fetch(`${API_BASE_URL}/spots/${encodeURIComponent(id)}/verify`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ deviceId: getDeviceId() })
+        });
+        if (!res.ok) throw new Error(`Verify failed (${res.status})`);
+        return res.json();
+      }
+      const all = loadMockSpots();
+      const spot = all.find((s) => s.id === id);
+      if (!spot) throw new Error("Spot not found");
+      spot.confirmations = (spot.confirmations || 0) + 1;
+      spot.verified = true;
+      saveMockSpots(all);
+      return { spot };
+    }
+
+    async function flagSpot(id) {
+      if (!USE_MOCK) {
+        const res = await fetch(`${API_BASE_URL}/spots/${encodeURIComponent(id)}/flag`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ deviceId: getDeviceId() })
+        });
+        if (!res.ok) throw new Error(`Report failed (${res.status})`);
+        return res.json();
+      }
+      const all = loadMockSpots();
+      const spot = all.find((s) => s.id === id);
+      if (!spot) throw new Error("Spot not found");
+      spot.fakeFlags = (spot.fakeFlags || 0) + 1;
+      const removed = spot.fakeFlags >= 2;
+      if (removed) spot.status = "ENDED";
+      saveMockSpots(all);
+      return { removed, spot };
+    }
+
+    async function hostAction(id, pin, action) {
+      if (!USE_MOCK) {
+        const res = await fetch(`${API_BASE_URL}/spots/${encodeURIComponent(id)}/host-action`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ pin, action })
+        });
+        if (!res.ok) {
+          const err = await res.json().catch(() => ({}));
+          throw new Error(err.error || `Host update failed (${res.status})`);
+        }
+        return res.json();
+      }
+      const all = loadMockSpots();
+      const spot = all.find((s) => s.id === id);
+      if (!spot) throw new Error("Spot not found");
+      if (String(spot.hostPin) !== String(pin)) throw new Error("Incorrect 4-digit PIN");
+      const now = nowSec();
+      if (action === "confirm_1hr") {
+        spot.lastConfirmedAt = now;
+        spot.hostReply = "Yes, 1+ hr left";
+        spot.stillBurningPings = 0;
+        spot.expiresAt = Math.max(spot.expiresAt, now + 3600);
+        if (spot.status === "ENDING_SOON") spot.status = "ACTIVE";
+      } else if (action === "ending_20m") {
+        spot.lastConfirmedAt = now;
+        spot.hostReply = "Ending in 20 mins";
+        spot.stillBurningPings = 0;
+        spot.status = "ENDING_SOON";
+        spot.expiresAt = now + 20 * 60;
+      } else if (action === "extend_30m") {
+        spot.expiresAt = Math.max(spot.expiresAt, now) + 30 * 60;
+        spot.lastConfirmedAt = now;
+        spot.stillBurningPings = 0;
+        if (spot.status === "ENDING_SOON") spot.status = "ACTIVE";
+      } else if (action === "toggle_full") {
+        if (spot.status === "FULL") {
+          spot.status = "ACTIVE";
+          if (spot.currentCount >= spot.maxCapacity) spot.maxCapacity += 2;
+        } else {
+          spot.status = "FULL";
+        }
+        spot.lastConfirmedAt = now;
+      } else if (action === "end_fire") {
+        spot.status = "ENDED";
+        spot.hostReply = "Ended";
+        spot.stillBurningPings = 0;
+      }
+      saveMockSpots(all);
+      return { spot };
+    }
+
+    async function lookupHostByPin(pin) {
+      if (!USE_MOCK) {
+        const res = await fetch(`${API_BASE_URL}/host/lookup`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ pin })
+        });
+        if (!res.ok) {
+          const err = await res.json().catch(() => ({}));
+          throw new Error(err.error || "No active spot found for that PIN.");
+        }
+        return res.json();
+      }
+      const match = spots.find((s) => String(s.hostPin) === String(pin) && s.status !== "ENDED");
+      if (!match) throw new Error("No active spot found for that PIN.");
+      return { spot: match };
+    }
+
+    async function recordMergeImpact() {
+      if (!USE_MOCK) {
+        const res = await fetch(`${API_BASE_URL}/impact/merge`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ deviceId: getDeviceId() })
+        });
+        if (res.ok) {
+          const data = await res.json();
+          if (data.impact) {
+            impact = data.impact;
+            renderImpact();
+          }
+        }
+        return;
+      }
+      const imp = loadMockImpact();
+      imp.firesAvoided += 1;
+      saveMockImpact(imp);
+      impact = imp;
+      renderImpact();
+    }
+
+    /* =====================================================================
+       STATE
+       ===================================================================== */
+    let spots = [];
+    let impact = { firesAvoided: 4, woodSavedKg: 8, co2SavedKg: 13.6 };
+    let activeFilter = "ALL";
+    let selectedSpotId = null;
+
+    let unlockedHostPin = null;
+    let unlockedHostSpotId = null;
+
+    let liveAqi = 286;
+    let smogDismissed = false;
+    let smogPreview = false;
+
+    let checkinEta = "10 mins";
+    let checkinBringing = "Just coming for warmth";
+    let createDuration = 120;
+    let createPhotoDataUrl = null;
+    let pendingCreatePayload = null;
+    let mergeCandidate = null;
+
+    let map = null;
+    let markersLayer = null;
+    let miniMap = null;
+    let miniMarker = null;
+    let hasFitInitialBounds = false;
+    let userCoords = null;
+    let userMarker = null;
+    let userAccuracyCircle = null;
+    /* =====================================================================
+       LEAFLET MAPS (ESRI WORLD STREET MAP — NO API KEY REQUIRED)
+       ===================================================================== */
+    function initMainMap() {
+      map = L.map("map", { zoomControl: true }).setView(NORTH_DELHI, 15);
+      L.tileLayer(ESRI_TILE_URL, {
+        maxZoom: 19,
+        attribution: ESRI_ATTRIBUTION
+      }).addTo(map);
+      markersLayer = L.layerGroup().addTo(map);
+    }
+
+    function initOrRefreshMiniMap() {
+      const lat = Number(document.getElementById("cLat").value) || NORTH_DELHI[0];
+      const lng = Number(document.getElementById("cLng").value) || NORTH_DELHI[1];
+
+      if (!miniMap) {
+        miniMap = L.map("miniMap", { zoomControl: true, attributionControl: false }).setView([lat, lng], 15);
+        L.tileLayer(ESRI_TILE_URL, {
+          maxZoom: 19,
+          attribution: ESRI_ATTRIBUTION
+        }).addTo(miniMap);
+
+        const pinIcon = L.divIcon({
+          className: "of-marker-wrap",
+          html: `<div class="of-marker of-marker-active">Spot</div>`,
+          iconSize: [44, 24],
+          iconAnchor: [22, 12]
+        });
+        miniMarker = L.marker([lat, lng], { icon: pinIcon }).addTo(miniMap);
+
+        miniMap.on("click", (e) => {
+          const { lat: nLat, lng: nLng } = e.latlng;
+          document.getElementById("cLat").value = nLat.toFixed(5);
+          document.getElementById("cLng").value = nLng.toFixed(5);
+          document.getElementById("miniCoordsReadout").textContent = `${nLat.toFixed(5)}, ${nLng.toFixed(5)}`;
+          miniMarker.setLatLng([nLat, nLng]);
+        });
+      }
+      setTimeout(() => miniMap.invalidateSize(), 120);
+    }
+
+    function renderMarkers() {
+      if (!markersLayer) return;
+      markersLayer.clearLayers();
+      const filtered = getFilteredSpots();
+      const latLngs = [];
+      for (const s of filtered) {
+        const statusCls =
+          s.status === "FULL"
+            ? "of-marker-full"
+            : s.status === "ENDING_SOON"
+            ? "of-marker-ending"
+            : "of-marker-active";
+        const selCls = s.id === selectedSpotId ? "of-marker-selected" : "";
+        const icon = L.divIcon({
+          className: "of-marker-wrap",
+          html: `<div class="of-marker ${statusCls} ${selCls} tabular-nums" title="${escapeHtml(s.title)}">${s.currentCount}/${s.maxCapacity}</div>`,
+          iconSize: [48, 26],
+          iconAnchor: [24, 13]
+        });
+        const marker = L.marker([s.lat, s.lng], {
+          icon,
+          zIndexOffset: s.id === selectedSpotId ? 500 : s.status === "ACTIVE" ? 200 : 100
+        }).addTo(markersLayer);
+        marker.on("click", () => {
+          selectSpot(s.id, false);
+          if (window.innerWidth < 1024) setMobileView("list");
+        });
+        latLngs.push([s.lat, s.lng]);
+      }
+
+      if (!hasFitInitialBounds && latLngs.length > 0 && map) {
+        map.fitBounds(latLngs, { padding: [56, 56], maxZoom: 15 });
+        hasFitInitialBounds = true;
+      }
+    }
+
+    /* =====================================================================
+       LIVE GPS LOCATION (ACTIVE ON HTTPS / AWS AMPLIFY)
+       ===================================================================== */
+    function renderUserLocationMarker(lat, lng, accuracyMeters) {
+      if (!map) return;
+      const dotIcon = L.divIcon({
+        className: "",
+        html: `<div class="of-user-dot" title="Your live GPS location"></div>`,
+        iconSize: [14, 14],
+        iconAnchor: [7, 7]
+      });
+      if (userMarker) {
+        userMarker.setLatLng([lat, lng]);
+      } else {
+        userMarker = L.marker([lat, lng], { icon: dotIcon, zIndexOffset: 900 }).addTo(map);
+      }
+      const radius = Math.min(Math.max(accuracyMeters || 60, 25), 400);
+      if (userAccuracyCircle) {
+        userAccuracyCircle.setLatLng([lat, lng]).setRadius(radius);
+      } else {
+        userAccuracyCircle = L.circle([lat, lng], {
+          radius,
+          color: "#2563EB",
+          weight: 1,
+          fillColor: "#2563EB",
+          fillOpacity: 0.08,
+          interactive: false
+        }).addTo(map);
+      }
+    }
+
+    function requestLiveGps({ flyToUser = true, updateMiniPicker = false, silent = false } = {}) {
+      if (!navigator.geolocation) {
+        if (!silent) showToast("GPS is not supported in this browser.", "error");
+        return;
+      }
+      const btnLabel = document.getElementById("locateMeLabel");
+      if (!silent && btnLabel) btnLabel.textContent = "Locating...";
+
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          const lat = pos.coords.latitude;
+          const lng = pos.coords.longitude;
+          userCoords = [lat, lng];
+          renderUserLocationMarker(lat, lng, pos.coords.accuracy);
+
+          const locLabel = document.getElementById("locationLabel");
+          if (locLabel) locLabel.textContent = "Live GPS active";
+          if (btnLabel) btnLabel.textContent = "GPS active";
+
+          if (flyToUser && map) {
+            map.flyTo([lat, lng], 15, { duration: 0.5 });
+          }
+
+          if (updateMiniPicker) {
+            document.getElementById("cLat").value = lat.toFixed(5);
+            document.getElementById("cLng").value = lng.toFixed(5);
+            document.getElementById("miniCoordsReadout").textContent = `${lat.toFixed(5)}, ${lng.toFixed(5)}`;
+            if (miniMap && miniMarker) {
+              miniMarker.setLatLng([lat, lng]);
+              miniMap.setView([lat, lng], 15);
+            }
+          }
+
+          renderSpotList();
+          loadLiveAqi();
+          if (!silent) showToast("Live GPS location updated.", "success");
+        },
+        () => {
+          if (btnLabel) btnLabel.textContent = "Locate me";
+          if (!silent) {
+            const isFile = window.location.protocol === "file:";
+            showToast(
+              isFile
+                ? "Browsers block GPS on local files. Live GPS will work automatically once live on AWS Amplify."
+                : "Location permission denied. Using default North Delhi map.",
+              "info"
+            );
+          }
+        },
+        { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 }
+      );
+    }
+
+    /* =====================================================================
+       LIVE AQI (OPEN-METEO)
+       ===================================================================== */
+    async function loadLiveAqi() {
+      const label = document.getElementById("aqiLabel");
+      const dot = document.getElementById("aqiDot");
+      const [aqiLat, aqiLng] = userCoords || NORTH_DELHI;
+      try {
+        const url =
+          `https://air-quality-api.open-meteo.com/v1/air-quality?latitude=${aqiLat.toFixed(4)}&longitude=${aqiLng.toFixed(4)}&current=us_aqi`;
+        const res = await fetch(url);
+        if (!res.ok) throw new Error("AQI error");
+        const data = await res.json();
+        const val = data?.current?.us_aqi;
+        if (typeof val === "number" && !Number.isNaN(val)) liveAqi = Math.round(val);
+      } catch (_) {
+        liveAqi = 286;
+      }
+      const tier =
+        liveAqi >= 300 ? "Severe" : liveAqi >= 200 ? "Very Poor" : liveAqi >= 100 ? "Moderate" : "Good";
+      label.textContent = `AQI ${liveAqi} · ${tier}`;
+      dot.className =
+        liveAqi >= 200
+          ? "h-2 w-2 rounded-full bg-danger-text"
+          : liveAqi >= 100
+          ? "h-2 w-2 rounded-full bg-amber-600"
+          : "h-2 w-2 rounded-full bg-pine-text";
+      updateSmogBanner();
+    }
+
+    function updateSmogBanner() {
+      const banner = document.getElementById("highSmogBanner");
+      const grid = document.getElementById("workspaceGrid");
+      const show = smogPreview || (!smogDismissed && liveAqi >= 200);
+      banner.classList.toggle("hidden", !show);
+      grid.classList.toggle("has-smog-banner", show);
+
+      const btn = document.getElementById("btnToggleSmog");
+      btn.textContent = smogPreview ? "Hide smog notice" : "Smog notice";
+      btn.className = smogPreview
+        ? "rounded-lg border border-ochre-border bg-ochre-bg px-2.5 py-1.5 text-xs font-medium text-ochre-text transition"
+        : "rounded-lg border border-line bg-surface px-2.5 py-1.5 text-xs font-medium text-muted hover:bg-canvas hover:text-ink transition";
+    }
+
+    /* =====================================================================
+       RENDERING: IMPACT, LIST, DETAIL, HOST PANEL
+       ===================================================================== */
+    function renderImpact() {
+      document.getElementById("statFiresAvoided").textContent = impact.firesAvoided ?? 0;
+      document.getElementById("statWoodSaved").textContent = `${impact.woodSavedKg ?? 0} kg`;
+      document.getElementById("statCo2Saved").textContent = `${impact.co2SavedKg ?? 0} kg`;
+    }
+
+    function getFilteredSpots() {
+      return spots.filter((s) => {
+        if (s.status === "ENDED") return false;
+        if (activeFilter === "OPEN") return s.status !== "FULL" && s.currentCount < s.maxCapacity;
+        if (activeFilter === "CHRISTMAS") return s.vibe === "Christmas Hangout";
+        if (activeFilter === "CLEAN") return Boolean(s.cleanBurn);
+        return true;
+      });
+    }
+
+    function statusIndicatorHtml(status) {
+      if (status === "FULL") {
+        return `<span class="inline-flex items-center gap-1.5 text-[11px] font-medium text-subtle"><span class="h-1.5 w-1.5 rounded-full bg-gray-400"></span>Full</span>`;
+      }
+      if (status === "ENDING_SOON") {
+        return `<span class="inline-flex items-center gap-1.5 text-[11px] font-medium text-ochre-text"><span class="h-1.5 w-1.5 rounded-full bg-amber-600"></span>Ending soon</span>`;
+      }
+      return `<span class="inline-flex items-center gap-1.5 text-[11px] font-medium text-ember"><span class="h-1.5 w-1.5 rounded-full bg-ember"></span>Active</span>`;
+    }
+
+    function findNearestOpen(fromSpot) {
+      let best = null;
+      let minDist = Infinity;
+      for (const s of spots) {
+        if (s.id === fromSpot.id) continue;
+        if (s.status === "FULL" || s.status === "ENDED" || s.currentCount >= s.maxCapacity) continue;
+        const d = haversineMeters(fromSpot.lat, fromSpot.lng, s.lat, s.lng);
+        if (d < minDist) {
+          minDist = d;
+          best = s;
+        }
+      }
+      return best ? { spot: best, meters: Math.round(minDist) } : null;
+    }
+
+    function renderSpotList() {
+      const container = document.getElementById("spotListContainer");
+      const filtered = getFilteredSpots();
+      document.getElementById("spotListCount").textContent = `${filtered.length} spot${filtered.length === 1 ? "" : "s"}`;
+
+      if (!filtered.length) {
+        container.innerHTML = `
+          <div class="p-6 text-center text-xs text-subtle">
+            No bonfires match this filter. Try <strong>All</strong> or list a new spot.
+          </div>`;
+        return;
+      }
+
+      container.innerHTML = filtered
+        .map((s) => {
+          const [refLat, refLng] = userCoords || NORTH_DELHI;
+          const distM = Math.round(haversineMeters(refLat, refLng, s.lat, s.lng));
+          const distText = distM >= 1000 ? `${(distM / 1000).toFixed(1)} km` : `${distM}m`;
+          const pct = Math.min(100, Math.round((s.currentCount / s.maxCapacity) * 100));
+          const barColor =
+            s.status === "FULL" ? "bg-gray-400" : s.status === "ENDING_SOON" ? "bg-amber-600" : "bg-ember";
+
+          return `
+            <button
+              type="button"
+              data-select-spot="${escapeHtml(s.id)}"
+              class="w-full text-left px-4 py-3.5 hover:bg-canvas transition space-y-2"
+            >
+              <div class="flex items-start justify-between gap-2">
+                <div class="min-w-0">
+                  <h3 class="truncate text-sm font-semibold text-ink">${escapeHtml(s.title)}</h3>
+                  <p class="mt-0.5 truncate text-xs text-subtle">${escapeHtml(s.areaLabel)} · ${distText}</p>
+                </div>
+                ${statusIndicatorHtml(s.status)}
+              </div>
+
+              <div class="flex flex-wrap items-center gap-1.5 text-[11px]">
+                <span class="rounded border border-line bg-canvas px-1.5 py-0.5 font-medium text-muted">${escapeHtml(s.accessTier)}</span>
+                ${
+                  s.verified
+                    ? `<span class="rounded border border-pine-border bg-pine-bg px-1.5 py-0.5 font-medium text-pine-text">Verified</span>`
+                    : `<span class="rounded border border-ochre-border bg-ochre-bg px-1.5 py-0.5 font-medium text-ochre-text">New · Unverified</span>`
+                }
+                <span class="ml-auto text-xs font-medium text-muted tabular-nums" data-countdown="${s.expiresAt}">${formatCountdown(s.expiresAt)}</span>
+              </div>
+
+              <div>
+                <div class="mb-1 flex items-center justify-between text-[11px] text-subtle tabular-nums">
+                  <span>${escapeHtml(s.vibe)}</span>
+                  <span class="font-medium text-ink">${s.currentCount} / ${s.maxCapacity}</span>
+                </div>
+                <div class="h-1 w-full overflow-hidden rounded-full bg-gray-200">
+                  <div class="h-full rounded-full ${barColor}" style="width:${pct}%"></div>
+                </div>
+              </div>
+            </button>
+          `;
+        })
+        .join("");
+
+      container.querySelectorAll("[data-select-spot]").forEach((btn) => {
+        btn.addEventListener("click", () => selectSpot(btn.getAttribute("data-select-spot"), true));
+      });
+    }
+
+    function selectSpot(id, fly = true) {
+      selectedSpotId = id;
+      const spot = spots.find((s) => s.id === id);
+      if (spot && fly && map) {
+        map.flyTo([spot.lat, spot.lng], 15, { duration: 0.45 });
+      }
+      renderSidebarMode();
+      renderMarkers();
+    }
+
+    function renderSidebarMode() {
+      const listView = document.getElementById("sidebarListView");
+      const detailView = document.getElementById("sidebarDetailView");
+      const spot = spots.find((s) => s.id === selectedSpotId && s.status !== "ENDED");
+
+      if (!spot) {
+        selectedSpotId = null;
+        detailView.classList.add("hidden");
+        detailView.classList.remove("flex");
+        listView.classList.remove("hidden");
+        listView.classList.add("flex");
+        return;
+      }
+
+      listView.classList.add("hidden");
+      listView.classList.remove("flex");
+      detailView.classList.remove("hidden");
+      detailView.classList.add("flex");
+
+      document.getElementById("detailAccessBadge").textContent = spot.accessTier;
+
+      const isFull = spot.status === "FULL" || spot.currentCount >= spot.maxCapacity;
+      const pct = Math.min(100, Math.round((spot.currentCount / spot.maxCapacity) * 100));
+      const nearest = isFull ? findNearestOpen(spot) : null;
+      const flags = spot.fakeFlags || 0;
+
+      const body = document.getElementById("spotDetailBody");
+      body.innerHTML = `
+        <!-- Title & Meta -->
+        <div class="space-y-1.5">
+          <div class="flex items-center justify-between gap-2">
+            ${statusIndicatorHtml(spot.status)}
+            ${
+              spot.cleanBurn
+                ? `<span class="rounded border border-pine-border bg-pine-bg px-2 py-0.5 text-[11px] font-medium text-pine-text">Clean Burn</span>`
+                : ""
+            }
+          </div>
+          <h2 class="text-lg font-semibold tracking-tight text-ink">${escapeHtml(spot.title)}</h2>
+          <p class="text-xs text-muted">${escapeHtml(spot.areaLabel)} · ${escapeHtml(spot.vibe)}</p>
+          ${
+            spot.accessTier === "Society"
+              ? `<p class="text-[11px] text-subtle">Rough area shown for privacy.</p>`
+              : ""
+          }
+        </div>
+
+        <!-- Live Photo Card (if attached) -->
+        ${
+          spot.photoUrl
+            ? `<div class="overflow-hidden rounded-lg border border-line bg-canvas">
+                 <img src="${spot.photoUrl}" alt="Live fire photo" class="h-36 w-full object-cover" />
+                 <div class="px-3 py-1.5 text-[11px] text-subtle">
+                   Taken ${formatAgo(spot.photoTimestamp || spot.lastConfirmedAt)}
+                 </div>
+               </div>`
+            : ""
+        }
+
+        <!-- Freshness & Trust Block -->
+        <div class="rounded-lg border border-line bg-canvas p-3 space-y-2.5">
+          <div class="flex items-center justify-between text-xs">
+            <span class="text-subtle">Time left</span>
+            <strong class="font-semibold text-ink tabular-nums" data-countdown="${spot.expiresAt}">${formatCountdown(spot.expiresAt)}</strong>
+          </div>
+          <div class="flex items-center justify-between text-xs">
+            <span class="text-subtle">Host confirmed</span>
+            <span class="text-ink">${formatAgo(spot.lastConfirmedAt)}</span>
+          </div>
+          <div class="flex items-center justify-between text-xs">
+            <span class="text-subtle">Latest status</span>
+            <span class="rounded border border-line bg-surface px-2 py-0.5 text-[11px] font-medium text-ink">${escapeHtml(spot.hostReply)}</span>
+          </div>
+          <div class="flex items-center justify-between text-xs pt-1 border-t border-line">
+            <span class="text-subtle">Verification</span>
+            ${
+              spot.verified
+                ? `<span class="font-medium text-pine-text">Community verified (${spot.confirmations || 1})</span>`
+                : `<span class="font-medium text-ochre-text">New · Unverified</span>`
+            }
+          </div>
+        </div>
+
+        <!-- Fuel & Safety -->
+        <div class="space-y-1 text-xs">
+          <div class="text-muted">Fuel: <strong class="font-medium text-ink">${escapeHtml(spot.fuelType)}</strong></div>
+          <p class="text-[11px] text-subtle">Avoid burning wet wood, leaves, or plastic.</p>
+        </div>
+
+        <!-- Capacity & Primary Actions -->
+        <div class="space-y-3 pt-1 border-t border-line">
+          <div>
+            <div class="mb-1.5 flex items-center justify-between text-xs tabular-nums">
+              <span class="text-muted">Capacity</span>
+              <span class="font-semibold text-ink">${spot.currentCount} / ${spot.maxCapacity} spots</span>
+            </div>
+            <div class="h-1.5 w-full overflow-hidden rounded-full bg-gray-200">
+              <div class="h-full rounded-full ${isFull ? "bg-gray-400" : "bg-ember"}" style="width:${pct}%"></div>
+            </div>
+          </div>
+
+          <div class="flex flex-col gap-2">
+            <button
+              id="btnOpenCheckin"
+              type="button"
+              ${isFull ? "disabled" : ""}
+              class="w-full rounded-lg py-2.5 text-xs font-medium transition ${
+                isFull
+                  ? "cursor-not-allowed border border-line bg-gray-100 text-subtle"
+                  : "bg-ember text-white hover:bg-ember-hover"
+              }"
+            >
+              ${isFull ? "Fire full" : "I'm Coming"}
+            </button>
+
+            ${
+              isFull && nearest
+                ? `<button
+                     id="btnJumpNearest"
+                     type="button"
+                     class="w-full rounded-lg bg-ink py-2.5 px-3 text-xs font-medium text-white hover:bg-gray-800 transition"
+                   >
+                     Jump to nearest open fire (${nearest.meters}m)
+                   </button>`
+                : ""
+            }
+
+            <button
+              id="btnStillBurning"
+              type="button"
+              class="w-full rounded-lg border border-line bg-surface py-2 text-xs font-medium text-ink hover:bg-canvas transition"
+            >
+              Still burning?${spot.stillBurningPings ? ` (${spot.stillBurningPings})` : ""}
+            </button>
+          </div>
+        </div>
+
+        ${
+          spot.hostNote
+            ? `<div class="rounded-lg border border-line bg-canvas p-3 text-xs text-muted">
+                 <span class="font-medium text-ink">Host note:</span> ${escapeHtml(spot.hostNote)}
+               </div>`
+            : ""
+        }
+
+        <!-- Incoming Guests -->
+        <div class="space-y-2 pt-1 border-t border-line">
+          <h4 class="text-xs font-semibold text-ink">Incoming guests (${(spot.incomingGuests || []).length})</h4>
+          ${
+            (spot.incomingGuests || []).length
+              ? `<div class="divide-y divide-line rounded-lg border border-line bg-surface">
+                   ${spot.incomingGuests
+                     .map(
+                       (g) => `
+                         <div class="flex items-center justify-between px-3 py-2 text-xs">
+                           <span class="font-medium text-ink">${escapeHtml(g.name)}</span>
+                           <span class="text-subtle">${escapeHtml(g.eta)} · <span class="text-muted">${escapeHtml(g.bringing)}</span></span>
+                         </div>`
+                     )
+                     .join("")}
+                 </div>`
+              : `<p class="text-xs text-subtle">No guests checked in yet.</p>`
+          }
+        </div>
+
+        <!-- Community Anti-Fake Row -->
+        <div class="grid grid-cols-2 gap-2 pt-2 border-t border-line">
+          <button
+            id="btnVerifyReal"
+            type="button"
+            class="rounded-lg border border-line bg-surface py-2 px-2 text-[11px] font-medium text-muted hover:border-pine-border hover:bg-pine-bg hover:text-pine-text transition"
+          >
+            I'm here — it's real
+          </button>
+          <button
+            id="btnNoFireHere"
+            type="button"
+            class="rounded-lg border border-line bg-surface py-2 px-2 text-[11px] font-medium text-muted hover:border-danger-border hover:bg-danger-bg hover:text-danger-text transition"
+          >
+            No fire here${flags ? ` (${flags}/2)` : ""}
+          </button>
+        </div>
+      `;
+
+      // Bind detail actions
+      if (!isFull) {
+        document.getElementById("btnOpenCheckin").addEventListener("click", () => openCheckinModal(spot));
+      }
+
+      const jumpBtn = document.getElementById("btnJumpNearest");
+      if (jumpBtn && nearest) {
+        jumpBtn.addEventListener("click", () => {
+          selectSpot(nearest.spot.id, true);
+          showToast(`Moved to ${nearest.spot.title} (${nearest.meters}m away).`);
+        });
+      }
+
+      document.getElementById("btnStillBurning").addEventListener("click", async () => {
+        try {
+          await pingSpot(spot.id);
+          showToast("Ping sent to host.", "success");
+          await syncData();
+        } catch (e) {
+          showToast(e.message || "Could not send ping", "error");
+        }
+      });
+
+      document.getElementById("btnVerifyReal").addEventListener("click", async () => {
+        try {
+          await verifySpot(spot.id);
+          showToast("Marked as community verified.", "success");
+          await syncData();
+        } catch (e) {
+          showToast(e.message || "Could not verify spot", "error");
+        }
+      });
+
+      document.getElementById("btnNoFireHere").addEventListener("click", async () => {
+        try {
+          const res = await flagSpot(spot.id);
+          if (res.removed) {
+            selectedSpotId = null;
+            showToast("Spot removed after 2 community flags (2-strike auto-removal).", "success");
+          } else {
+            showToast("Flagged (1/2). A second report will automatically remove this spot.");
+          }
+          await syncData();
+        } catch (e) {
+          showToast(e.message || "Could not flag spot", "error");
+        }
+      });
+    }
+
+    function renderHostPanelBody() {
+      const body = document.getElementById("hostPanelBody");
+      const helper = document.getElementById("hostHelperBar");
+
+      const sessionPins = getSessionPins();
+      if (sessionPins.length) {
+        helper.innerHTML = `Demo PIN: <strong class="font-semibold text-ink tabular-nums">4821</strong> · Recent: ${sessionPins
+          .map((p) => `<button type="button" data-quick-pin="${escapeHtml(p.pin)}" class="underline text-ink tabular-nums ml-1">${escapeHtml(p.pin)}</button>`)
+          .join("")}`;
+        helper.querySelectorAll("[data-quick-pin]").forEach((b) => {
+          b.addEventListener("click", () => {
+            document.getElementById("hostPinInput").value = b.getAttribute("data-quick-pin");
+            document.getElementById("hostUnlockForm").requestSubmit();
+          });
+        });
+      }
+
+      const spot = spots.find((s) => s.id === unlockedHostSpotId && s.status !== "ENDED");
+      if (!spot) {
+        body.classList.add("hidden");
+        body.innerHTML = "";
+        return;
+      }
+
+      body.classList.remove("hidden");
+      const isFull = spot.status === "FULL";
+
+      body.innerHTML = `
+        <div class="rounded-lg border border-line bg-canvas p-3.5 space-y-3">
+          <div class="flex items-start justify-between gap-2">
+            <div>
+              <h4 class="text-sm font-semibold text-ink">${escapeHtml(spot.title)}</h4>
+              <p class="text-[11px] text-subtle tabular-nums">PIN ${escapeHtml(unlockedHostPin)} · ${spot.currentCount}/${spot.maxCapacity} spots</p>
+            </div>
+            ${statusIndicatorHtml(spot.status)}
+          </div>
+
+          ${
+            spot.stillBurningPings > 0
+              ? `<div class="rounded-lg border border-ochre-border bg-ochre-bg px-3 py-2 text-xs font-medium text-ochre-text">
+                   ${spot.stillBurningPings} guest${spot.stillBurningPings === 1 ? "" : "s"} asked if this fire is still burning.
+                 </div>`
+              : `<div class="text-[11px] text-subtle">No pending guest pings.</div>`
+          }
+
+          <div class="grid grid-cols-2 gap-2">
+            <button type="button" data-hact="confirm_1hr" class="rounded-lg border border-pine-border bg-pine-bg py-2 px-2 text-xs font-medium text-pine-text hover:brightness-95 transition">
+              Yes, 1+ hr left
+            </button>
+            <button type="button" data-hact="ending_20m" class="rounded-lg border border-ochre-border bg-ochre-bg py-2 px-2 text-xs font-medium text-ochre-text hover:brightness-95 transition">
+              Ending in 20 mins
+            </button>
+            <button type="button" data-hact="extend_30m" class="rounded-lg border border-line bg-surface py-2 px-2 text-xs font-medium text-ink hover:bg-gray-100 transition">
+              +30 mins
+            </button>
+            <button type="button" data-hact="toggle_full" class="rounded-lg border border-line bg-surface py-2 px-2 text-xs font-medium text-ink hover:bg-gray-100 transition">
+              ${isFull ? "Reopen" : "Mark Full"}
+            </button>
+            <button type="button" data-hact="end_fire" class="col-span-2 rounded-lg border border-danger-border bg-danger-bg py-2 px-2 text-xs font-medium text-danger-text hover:brightness-95 transition">
+              End Fire
+            </button>
+          </div>
+
+          <div class="pt-1 border-t border-line">
+            <h5 class="mb-1.5 text-[11px] font-semibold text-muted">Incoming guests (${(spot.incomingGuests || []).length})</h5>
+            ${
+              (spot.incomingGuests || []).length
+                ? `<div class="divide-y divide-line rounded-lg border border-line bg-surface">
+                     ${spot.incomingGuests
+                       .map(
+                         (g) => `
+                           <div class="flex items-center justify-between px-2.5 py-1.5 text-xs">
+                             <span class="font-medium text-ink">${escapeHtml(g.name)}</span>
+                             <span class="text-subtle">${escapeHtml(g.eta)} · ${escapeHtml(g.bringing)}</span>
+                           </div>`
+                       )
+                       .join("")}
+                   </div>`
+                : `<p class="text-xs text-subtle">No guests checked in yet.</p>`
+            }
+          </div>
+        </div>
+      `;
+
+      body.querySelectorAll("[data-hact]").forEach((btn) => {
+        btn.addEventListener("click", async () => {
+          const action = btn.getAttribute("data-hact");
+          try {
+            await hostAction(spot.id, unlockedHostPin, action);
+            if (action === "end_fire") {
+              unlockedHostSpotId = null;
+              closeModal("modalHost");
+              showToast("Fire ended and removed from the map.", "success");
+            } else {
+              showToast("Spot updated.", "success");
+            }
+            await syncData();
+            renderHostPanelBody();
+          } catch (e) {
+            showToast(e.message || "Update failed", "error");
+          }
+        });
+      });
+    }
+
+    /* =====================================================================
+       CHECK-IN MODAL
+       ===================================================================== */
+    function openCheckinModal(spot) {
+      document.getElementById("checkinSpotId").value = spot.id;
+      document.getElementById("checkinSubtitle").textContent = `${spot.title} · ${spot.currentCount}/${spot.maxCapacity} spots`;
+      document.getElementById("checkinName").value = "";
+      checkinEta = "10 mins";
+      checkinBringing = "Just coming for warmth";
+
+      document.querySelectorAll(".eta-btn").forEach((b) => {
+        const active = b.getAttribute("data-eta") === checkinEta;
+        b.className = active
+          ? "eta-btn rounded-lg border border-ink bg-ink py-2 text-xs font-medium text-white transition"
+          : "eta-btn rounded-lg border border-line bg-surface py-2 text-xs font-medium text-muted hover:bg-canvas transition";
+      });
+
+      const items = Array.from(new Set([...(spot.wishList || []), "Just coming for warmth"]));
+      const wrap = document.getElementById("checkinBringingChips");
+      wrap.innerHTML = items
+        .map((item) => {
+          const active = item === checkinBringing;
+          return `
+            <button
+              type="button"
+              data-bring="${escapeHtml(item)}"
+              class="bring-btn rounded-lg border px-2.5 py-1.5 text-xs font-medium transition ${
+                active
+                  ? "border-ink bg-ink text-white"
+                  : "border-line bg-surface text-muted hover:bg-canvas hover:text-ink"
+              }"
+            >
+              ${escapeHtml(item)}
+            </button>`;
+        })
+        .join("");
+
+      wrap.querySelectorAll(".bring-btn").forEach((b) => {
+        b.addEventListener("click", () => {
+          checkinBringing = b.getAttribute("data-bring");
+          wrap.querySelectorAll(".bring-btn").forEach((x) => {
+            const act = x.getAttribute("data-bring") === checkinBringing;
+            x.className = act
+              ? "bring-btn rounded-lg border border-ink bg-ink px-2.5 py-1.5 text-xs font-medium text-white transition"
+              : "bring-btn rounded-lg border border-line bg-surface px-2.5 py-1.5 text-xs font-medium text-muted hover:bg-canvas hover:text-ink transition";
+          });
+        });
+      });
+
+      openModal("modalCheckin");
+    }
+
+    /* =====================================================================
+       CREATE SPOT & MERGE LOGIC
+       ===================================================================== */
+    async function publishSpot(payload) {
+      try {
+        const res = await createSpot(payload);
+        closeModal("modalCreate");
+        closeModal("modalMerge");
+
+        rememberSessionPin(res.hostPin, res.spot.title);
+        unlockedHostSpotId = res.spot.id;
+        unlockedHostPin = res.hostPin;
+
+        document.getElementById("createdSpotTitle").textContent = res.spot.title;
+        document.getElementById("createdPinCode").textContent = res.hostPin;
+        openModal("modalCreated");
+
+        await syncData();
+        selectSpot(res.spot.id, true);
+      } catch (e) {
+        showToast(e.message || "Could not list spot", "error");
+      }
+    }
+
+    /* =====================================================================
+       MOBILE VIEW SWITCHER & DATA SYNC
+       ===================================================================== */
+    function setMobileView(view) {
+      const sidebar = document.getElementById("sidebarPane");
+      const mapPane = document.getElementById("mapPane");
+      const tList = document.getElementById("mobTabList");
+      const tMap = document.getElementById("mobTabMap");
+
+      if (view === "map") {
+        sidebar.classList.add("hidden");
+        mapPane.classList.remove("hidden");
+        tMap.className = "flex-1 border-b-2 border-ember py-2.5 text-xs font-semibold text-ink";
+        tList.className = "flex-1 border-b-2 border-transparent py-2.5 text-xs font-medium text-subtle";
+        setTimeout(() => map && map.invalidateSize(), 80);
+      } else {
+        sidebar.classList.remove("hidden");
+        if (window.innerWidth < 1024) mapPane.classList.add("hidden");
+        tList.className = "flex-1 border-b-2 border-ember py-2.5 text-xs font-semibold text-ink";
+        tMap.className = "flex-1 border-b-2 border-transparent py-2.5 text-xs font-medium text-subtle";
+      }
+    }
+
+    async function syncData() {
+      try {
+        const data = await fetchSpots();
+        spots = data.spots || [];
+        impact = data.impact || impact;
+        renderImpact();
+        renderSpotList();
+        renderSidebarMode();
+        renderMarkers();
+      } catch (e) {
+        showToast(e.message || "Could not load spots", "error");
+      }
+    }
+
+    /* =====================================================================
+       EVENT BINDINGS
+       ===================================================================== */
+    function bindEvents() {
+      document.querySelectorAll("[data-close-modal]").forEach((btn) => {
+        btn.addEventListener("click", () => closeModal(btn.getAttribute("data-close-modal")));
+      });
+
+      // Impact tooltip
+      const popover = document.getElementById("impactPopover");
+      document.getElementById("btnImpactInfo").addEventListener("click", (e) => {
+        e.stopPropagation();
+        popover.classList.toggle("hidden");
+      });
+      document.getElementById("btnClosePopover").addEventListener("click", () => popover.classList.add("hidden"));
+      document.addEventListener("click", (e) => {
+        if (!popover.contains(e.target) && e.target.id !== "btnImpactInfo") popover.classList.add("hidden");
+      });
+
+      // Smog notice toggle
+      document.getElementById("btnToggleSmog").addEventListener("click", () => {
+        smogPreview = !smogPreview;
+        if (smogPreview) smogDismissed = false;
+        updateSmogBanner();
+      });
+      document.getElementById("btnDismissSmog").addEventListener("click", () => {
+        smogDismissed = true;
+        smogPreview = false;
+        updateSmogBanner();
+      });
+
+      // Mobile tabs
+      document.getElementById("mobTabList").addEventListener("click", () => setMobileView("list"));
+      document.getElementById("mobTabMap").addEventListener("click", () => setMobileView("map"));
+
+      // Back to spots list
+      document.getElementById("btnBackToList").addEventListener("click", () => {
+        selectedSpotId = null;
+        renderSidebarMode();
+        renderMarkers();
+      });
+
+      // Filter chips
+      document.querySelectorAll(".filter-chip").forEach((chip) => {
+        chip.addEventListener("click", () => {
+          activeFilter = chip.getAttribute("data-filter");
+          document.querySelectorAll(".filter-chip").forEach((c) => {
+            const active = c.getAttribute("data-filter") === activeFilter;
+            c.className = active
+              ? "filter-chip rounded-lg bg-ink px-2.5 py-1 text-xs font-medium text-white transition"
+              : "filter-chip rounded-lg border border-line bg-surface px-2.5 py-1 text-xs font-medium text-muted hover:bg-canvas transition";
+          });
+          renderSpotList();
+          renderMarkers();
+        });
+      });
+
+      // Header modal triggers
+      document.getElementById("btnOpenCreate").addEventListener("click", () => {
+        if (userCoords) {
+          document.getElementById("cLat").value = userCoords[0].toFixed(5);
+          document.getElementById("cLng").value = userCoords[1].toFixed(5);
+          document.getElementById("miniCoordsReadout").textContent = `${userCoords[0].toFixed(5)}, ${userCoords[1].toFixed(5)}`;
+        }
+        openModal("modalCreate");
+        initOrRefreshMiniMap();
+        if (userCoords && miniMap && miniMarker) {
+          miniMarker.setLatLng(userCoords);
+          miniMap.setView(userCoords, 15);
+        }
+      });
+      document.getElementById("btnLocateMe").addEventListener("click", () => {
+        requestLiveGps({ flyToUser: true, updateMiniPicker: false, silent: false });
+      });
+      document.getElementById("btnUseGpsCreate").addEventListener("click", () => {
+        requestLiveGps({ flyToUser: false, updateMiniPicker: true, silent: false });
+      });
+      document.getElementById("btnOpenHost").addEventListener("click", () => {
+        openModal("modalHost");
+        renderHostPanelBody();
+      });
+
+      // Check-in ETA selector
+      document.querySelectorAll(".eta-btn").forEach((b) => {
+        b.addEventListener("click", () => {
+          checkinEta = b.getAttribute("data-eta");
+          document.querySelectorAll(".eta-btn").forEach((x) => {
+            const active = x.getAttribute("data-eta") === checkinEta;
+            x.className = active
+              ? "eta-btn rounded-lg border border-ink bg-ink py-2 text-xs font-medium text-white transition"
+              : "eta-btn rounded-lg border border-line bg-surface py-2 text-xs font-medium text-muted hover:bg-canvas transition";
+          });
+        });
+      });
+
+      // Check-in form submit
+      document.getElementById("checkinForm").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const spotId = document.getElementById("checkinSpotId").value;
+        const name = document.getElementById("checkinName").value.trim();
+        if (!name) return;
+        try {
+          await checkInSpot(spotId, {
+            name,
+            eta: checkinEta,
+            bringing: checkinBringing,
+            deviceId: getDeviceId()
+          });
+          closeModal("modalCheckin");
+          showToast("Spot reserved. See you around the fire!", "success");
+          await syncData();
+        } catch (err) {
+          showToast(err.message || "Could not check in", "error");
+        }
+      });
+
+      document.getElementById("btnMergeJoin").addEventListener("click", async () => {
+        closeModal("modalMerge");
+        closeModal("modalCreate");
+        try {
+          await recordMergeImpact();
+        } catch (_) {}
+        if (mergeCandidate) {
+          selectSpot(mergeCandidate.id, true);
+          openCheckinModal(mergeCandidate);
+          showToast("Merged with existing fire — ~2 kg wood saved.", "success");
+        }
+      });
+
+      document.getElementById("btnMergeStartAnyway").addEventListener("click", async () => {
+        if (pendingCreatePayload) await publishSpot(pendingCreatePayload);
+      });
+
+      document.getElementById("btnOpenHostAfterCreate").addEventListener("click", () => {
+        closeModal("modalCreated");
+        document.getElementById("hostPinInput").value = unlockedHostPin || "";
+        openModal("modalHost");
+        renderHostPanelBody();
+      });
+
+      document.getElementById("hostUnlockForm").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const pin = document.getElementById("hostPinInput").value.trim();
+        try {
+          const res = await lookupHostByPin(pin);
+          unlockedHostPin = pin;
+          unlockedHostSpotId = res.spot.id;
+          renderHostPanelBody();
+        } catch (err) {
+          showToast(err.message || "No active spot found for that PIN.", "error");
+        }
+      });
+
+      // Duration buttons
+      document.querySelectorAll(".dur-btn").forEach((b) => {
+        b.addEventListener("click", () => {
+          createDuration = Number(b.getAttribute("data-dur"));
+          document.querySelectorAll(".dur-btn").forEach((x) => {
+            const act = Number(x.getAttribute("data-dur")) === createDuration;
+            x.className = act
+              ? "dur-btn rounded-lg border border-ink bg-ink py-2 text-[11px] font-medium text-white"
+              : "dur-btn rounded-lg border border-line bg-surface py-2 text-[11px] font-medium text-muted";
+          });
+        });
+      });
+
+      // Camera photo input
+      document.getElementById("cPhotoInput").addEventListener("change", (e) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = (ev) => {
+          const img = new Image();
+          img.onload = () => {
+            const scale = Math.min(1, 480 / img.width);
+            const canvas = document.createElement("canvas");
+            canvas.width = Math.round(img.width * scale);
+            canvas.height = Math.round(img.height * scale);
+            canvas.getContext("2d").drawImage(img, 0, 0, canvas.width, canvas.height);
+            createPhotoDataUrl = canvas.toDataURL("image/jpeg", 0.75);
+            document.getElementById("photoPreviewImg").src = createPhotoDataUrl;
+            document.getElementById("photoPreviewWrap").classList.remove("hidden");
+            document.getElementById("photoPreviewWrap").classList.add("flex");
+          };
+          img.src = ev.target.result;
+        };
+        reader.readAsDataURL(file);
+      });
+
+      document.getElementById("btnSampleSnap").addEventListener("click", () => {
+        createPhotoDataUrl = generateSampleFirePhoto();
+        document.getElementById("photoPreviewImg").src = createPhotoDataUrl;
+        document.getElementById("photoPreviewWrap").classList.remove("hidden");
+        document.getElementById("photoPreviewWrap").classList.add("flex");
+      });
+
+      document.getElementById("btnRemovePhoto").addEventListener("click", () => {
+        createPhotoDataUrl = null;
+        document.getElementById("cPhotoInput").value = "";
+        document.getElementById("photoPreviewWrap").classList.add("hidden");
+        document.getElementById("photoPreviewWrap").classList.remove("flex");
+      });
+
+      // Create spot submit -> 500m Haversine check
+      document.getElementById("createForm").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const wishList = Array.from(document.querySelectorAll(".c-wish:checked")).map((c) => c.value);
+        const payload = {
+          title: document.getElementById("cTitle").value,
+          areaLabel: document.getElementById("cArea").value,
+          vibe: document.getElementById("cVibe").value,
+          accessTier: document.getElementById("cAccess").value,
+          fuelType: document.getElementById("cFuel").value,
+          lat: Number(document.getElementById("cLat").value),
+          lng: Number(document.getElementById("cLng").value),
+          currentCount: Number(document.getElementById("cStartPeople").value),
+          maxCapacity: Number(document.getElementById("cMaxCap").value),
+          durationMinutes: createDuration,
+          wishList,
+          hostNote: document.getElementById("cHostNote").value,
+          photoUrl: createPhotoDataUrl,
+          deviceId: getDeviceId()
+        };
+
+        let closest = null;
+        let minDist = Infinity;
+        for (const s of spots) {
+          if (s.status === "FULL" || s.status === "ENDED" || s.currentCount >= s.maxCapacity) continue;
+          const d = haversineMeters(payload.lat, payload.lng, s.lat, s.lng);
+          if (d <= 500 && d < minDist) {
+            minDist = d;
+            closest = s;
+          }
+        }
+
+        if (closest) {
+          pendingCreatePayload = payload;
+          mergeCandidate = closest;
+          const distM = Math.round(minDist);
+          document.getElementById("mergeHeading").textContent = `There is already an active bonfire ${distM}m away`;
+          document.getElementById("mergeCompareCard").innerHTML = `
+            <div class="font-semibold text-ink">${escapeHtml(closest.title)}</div>
+            <div>${escapeHtml(closest.areaLabel)} · ${distM}m away</div>
+            <div class="tabular-nums">${closest.currentCount} / ${closest.maxCapacity} spots · ${escapeHtml(closest.vibe)} · ${escapeHtml(closest.fuelType)}</div>
+          `;
+          openModal("modalMerge");
+          return;
+        }
+
+        await publishSpot(payload);
+      });
+
+      window.addEventListener("resize", () => {
+        if (window.innerWidth >= 1024) {
+          document.getElementById("sidebarPane").classList.remove("hidden");
+          document.getElementById("mapPane").classList.remove("hidden");
+        }
+        if (map) setTimeout(() => map.invalidateSize(), 100);
+      });
+    }
+
+    /* =====================================================================
+       BOOT
+       ===================================================================== */
+    window.addEventListener("DOMContentLoaded", async () => {
+      if (!USE_MOCK) {
+        const badge = document.getElementById("modeBadge");
+        badge.textContent = "Live AWS";
+        badge.className = "rounded border border-pine-border bg-pine-bg px-1.5 py-0.5 text-[10px] font-medium text-pine-text";
+      }
+      initMainMap();
+      bindEvents();
+      await syncData();
+      loadLiveAqi();
+
+      if (window.location.protocol === "https:" || window.location.hostname === "localhost") {
+        requestLiveGps({ flyToUser: false, updateMiniPicker: false, silent: true });
+      }
+
+      setInterval(() => {
+        document.querySelectorAll("[data-countdown]").forEach((el) => {
+          const exp = Number(el.getAttribute("data-countdown"));
+          if (exp) el.textContent = formatCountdown(exp);
+        });
+      }, 1000);
+    });
+  </script>
+</body>
+</html>
