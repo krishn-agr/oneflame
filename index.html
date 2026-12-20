@@ -1,554 +1,2045 @@
-<!-- ... existing code ... -->
-      <!-- Floating Top-Left Map Style & 500m Radar Controls -->
-      <div class="absolute top-3 left-3 z-[420] flex flex-wrap items-center gap-1.5 max-w-[65%]">
-        <div class="map-glass inline-flex items-center rounded-xl border border-line p-1 shadow-md">
-          <button type="button" data-map-style="STREETS" class="map-style-btn rounded-lg bg-ember px-2.5 py-1 text-[11px] font-semibold text-white transition">Streets</button>
-          <button type="button" data-map-style="NIGHT" class="map-style-btn rounded-lg px-2.5 py-1 text-[11px] font-medium text-muted hover:text-ink transition">Night</button>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>OneFlame — Winter Community Bonfire Map</title>
+
+  <!-- Google Fonts: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: { sans: ["Inter", "system-ui", "sans-serif"] },
+          colors: {
+            surface: "#ffffff",
+            canvas: "#f6f7f9",
+            line: "#e5e7eb",
+            ink: "#111827",
+            muted: "#4b5563",
+            subtle: "#6b7280",
+            ember: "#c2410c",
+            "ember-hover": "#9a3412",
+            "ember-soft": "#fff7ed",
+            "ochre-bg": "#fffbeb",
+            "ochre-line": "#fde68a",
+            "ochre-text": "#92400e"
+          }
+        }
+      }
+    };
+  </script>
+
+  <!-- Leaflet Interactive Map (Free, No API Key Required) -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+
+  <style>
+    html, body {
+      height: 100%;
+      height: 100dvh;
+      margin: 0;
+      font-family: "Inter", system-ui, sans-serif;
+      background-color: #f6f7f9;
+      color: #111827;
+      overflow-x: hidden;
+    }
+
+    /* Custom frosted backdrop for modals */
+    .modal-backdrop {
+      background: rgba(17, 24, 39, 0.55);
+      backdrop-filter: blur(4px);
+    }
+
+    /* Crisp full-screen Auth Gate backdrop */
+    .auth-backdrop {
+      background:
+        radial-gradient(circle at 18% 20%, rgba(194, 65, 12, 0.14), transparent 45%),
+        radial-gradient(circle at 82% 85%, rgba(217, 119, 6, 0.12), transparent 45%),
+        rgba(17, 24, 39, 0.72);
+      backdrop-filter: blur(8px);
+    }
+
+    /* Leaflet map container and marker polish */
+    #map {
+      width: 100%;
+      height: 100%;
+      min-height: 360px;
+      background: #e9eef2;
+    }
+    .leaflet-container {
+      font-family: "Inter", system-ui, sans-serif;
+    }
+    .flame-marker {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 9999px;
+      color: #ffffff;
+      font-size: 11px;
+      font-weight: 700;
+      border: 2px solid #ffffff;
+      box-shadow: 0 3px 10px rgba(0, 0, 0, 0.25);
+      transition: transform 0.15s ease;
+      white-space: nowrap;
+      padding: 0 7px;
+      height: 28px;
+    }
+    .flame-marker:hover {
+      transform: scale(1.1);
+    }
+    .flame-marker.active { background: #c2410c; }
+    .flame-marker.ending { background: #d97706; }
+    .flame-marker.full { background: #64748b; }
+    .flame-marker.selected {
+      transform: scale(1.18);
+      box-shadow: 0 0 0 3px rgba(194, 65, 12, 0.35), 0 4px 14px rgba(0, 0, 0, 0.32);
+    }
+
+    /* Pulsing live GPS blue dot */
+    .gps-dot {
+      width: 14px;
+      height: 14px;
+      border-radius: 9999px;
+      background: #2563eb;
+      border: 2.5px solid #ffffff;
+      box-shadow: 0 0 0 4px rgba(37, 99, 235, 0.25);
+      animation: gpsPulse 1.8s infinite;
+    }
+    @keyframes gpsPulse {
+      0% { box-shadow: 0 0 0 0 rgba(37, 99, 235, 0.45); }
+      70% { box-shadow: 0 0 0 12px rgba(37, 99, 235, 0); }
+      100% { box-shadow: 0 0 0 0 rgba(37, 99, 235, 0); }
+    }
+
+    /* Clean subtle scrollbars for desktop sidebar */
+    .slim-scroll::-webkit-scrollbar { width: 6px; }
+    .slim-scroll::-webkit-scrollbar-thumb { background: #d1d5db; border-radius: 9999px; }
+  </style>
+</head>
+
+<body class="flex flex-col h-[100dvh] overflow-hidden">
+
+  <!-- =====================================================================
+       STICKY HEADER
+       ===================================================================== -->
+  <header class="sticky top-0 z-[500] bg-surface border-b border-line shrink-0">
+    <div class="flex flex-wrap items-center justify-between gap-2 px-3 py-2.5 sm:px-4">
+      <!-- Brand + Live AWS Status -->
+      <div class="flex items-center gap-2 min-w-0">
+        <div class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-ember text-white shadow-sm">
+          <svg class="h-4.5 w-4.5" width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
+            <path d="M12 2c.7 3.2-.5 5.4-2.1 7.2-.9 1-1.4 2.1-1.4 3.3 0 1.9 1.6 3.5 3.5 3.5s3.5-1.6 3.5-3.5c0-.8-.3-1.6-.7-2.2 1.8 1.2 3.2 3.3 3.2 5.7 0 3.3-2.7 6-6 6s-6-2.7-6-6c0-4.2 3.3-7.6 5.2-10.4.5-.8.8-2 .8-3.6z"/>
+          </svg>
+        </div>
+        <span class="text-sm sm:text-base font-bold tracking-tight text-ink">OneFlame</span>
+        <span id="awsBadge" class="inline-flex items-center gap-1 rounded-full bg-emerald-50 border border-emerald-200 px-2 py-0.5 text-[11px] font-medium text-emerald-700">
+          <span class="h-1.5 w-1.5 rounded-full bg-emerald-500"></span>
+          Live AWS
+        </span>
+      </div>
+
+      <!-- Impact Metrics (Desktop) -->
+      <div class="hidden xl:flex items-center gap-4 text-xs text-muted">
+        <span>Fires avoided <strong id="impFires" class="font-semibold text-ink tabular-nums">0</strong></span>
+        <span>Wood saved <strong id="impWood" class="font-semibold text-ink tabular-nums">0 kg</strong></span>
+        <span>Est. CO₂ prevented <strong id="impCo2" class="font-semibold text-emerald-700 tabular-nums">0 kg</strong></span>
+        <button
+          id="btnImpactInfo"
+          type="button"
+          class="flex h-5 w-5 items-center justify-center rounded-full border border-line text-[10px] font-semibold text-subtle hover:bg-canvas"
+          aria-label="How impact is calculated"
+        >i</button>
+      </div>
+
+      <!-- Right Actions -->
+      <div class="flex items-center gap-1.5 sm:gap-2 flex-wrap">
+        <!-- AQI Pill -->
+        <button
+          id="btnToggleSmog"
+          type="button"
+          class="inline-flex items-center gap-1.5 rounded-lg border border-line bg-canvas px-2.5 py-1.5 text-[11px] sm:text-xs font-medium text-ink hover:bg-gray-100 transition"
+        >
+          <span id="aqiDot" class="h-2 w-2 rounded-full bg-amber-500"></span>
+          <span id="aqiText">AQI --</span>
+        </button>
+
+        <!-- Account Profile Pill -->
+        <button
+          id="btnOpenProfile"
+          type="button"
+          class="hidden items-center gap-1.5 rounded-lg border border-line bg-surface px-2.5 py-1.5 text-[11px] sm:text-xs font-medium text-ink hover:bg-canvas transition"
+          title="View or edit your Instagram & Snapchat profile"
+        >
+          <span id="headerAvatar" class="flex h-5 w-5 items-center justify-center rounded-full bg-ember-soft text-[10px] font-bold text-ember">U</span>
+          <span id="headerUserHandle" class="max-w-[92px] truncate">@user</span>
+        </button>
+
+        <!-- Host Panel -->
+        <button
+          id="btnOpenHost"
+          type="button"
+          class="rounded-lg border border-line bg-surface px-2.5 py-1.5 text-[11px] sm:text-xs font-medium text-ink hover:bg-canvas transition"
+        >
+          Host Panel
+        </button>
+
+        <!-- List a Spot -->
+        <button
+          id="btnOpenCreate"
+          type="button"
+          class="rounded-lg bg-ember px-3 py-1.5 text-[11px] sm:text-xs font-semibold text-white hover:bg-ember-hover transition shadow-sm"
+        >
+          + List a Spot
+        </button>
+      </div>
+    </div>
+
+    <!-- Impact Info Popover -->
+    <div id="impactInfoBar" class="hidden border-t border-line bg-canvas px-4 py-2 text-[11px] text-muted">
+      <div class="flex items-center justify-between gap-2">
+        <span>Each merged fire avoids roughly <strong>2 kg</strong> of dry wood burned and prevents an estimated <strong>1.7 kg CO₂ per kg wood</strong> (~3.4 kg CO₂ per avoided fire).</span>
+        <button id="btnCloseImpactInfo" type="button" class="text-subtle hover:text-ink px-1.5 py-0.5 rounded" aria-label="Close">✕</button>
+      </div>
+    </div>
+
+    <!-- High-Smog / AQI Advisory Notice -->
+    <div id="smogBanner" class="hidden border-t border-ochre-line bg-ochre-bg px-4 py-2 text-xs text-ochre-text">
+      <div class="flex items-center justify-between gap-2">
+        <span id="smogBannerText">
+          <strong>Air Quality Advisory:</strong> Prefer merging into existing clean-burn bonfires (dry wood, eco-briquettes, or heaters) to reduce smoke tonight.
+        </span>
+        <button id="btnDismissSmog" type="button" class="text-ochre-text/70 hover:text-ochre-text shrink-0 px-1" aria-label="Dismiss notice">
+          <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M18 6 6 18M6 6l12 12"/></svg>
+        </button>
+      </div>
+    </div>
+
+    <!-- Mobile Impact Summary Row -->
+    <div class="flex items-center justify-between border-t border-line bg-canvas px-3 py-1.5 text-[11px] text-muted xl:hidden">
+      <span>Avoided: <strong id="mobImpFires" class="text-ink tabular-nums">0</strong></span>
+      <span>Wood: <strong id="mobImpWood" class="text-ink tabular-nums">0 kg</strong></span>
+      <span>CO₂: <strong id="mobImpCo2" class="text-emerald-700 tabular-nums">0 kg</strong></span>
+    </div>
+
+    <!-- Mobile View Switcher -->
+    <div class="flex border-t border-line bg-surface lg:hidden">
+      <button
+        id="mobTabList"
+        type="button"
+        class="flex-1 border-b-2 border-ember py-2.5 text-xs font-semibold text-ink"
+      >
+        Spots
+      </button>
+      <button
+        id="mobTabMap"
+        type="button"
+        class="flex-1 border-b-2 border-transparent py-2.5 text-xs font-medium text-subtle"
+      >
+        Map
+      </button>
+    </div>
+  </header>
+
+  <!-- =====================================================================
+       MAIN SPLIT WORKSPACE
+       ===================================================================== -->
+  <main class="flex flex-1 min-h-0 overflow-hidden">
+    <!-- Left Sidebar -->
+    <aside id="sidebarPanel" class="flex lg:flex flex-col w-full lg:w-[370px] xl:w-[390px] bg-surface border-r border-line min-h-0 shrink-0">
+      <!-- List View -->
+      <div id="sidebarListView" class="flex flex-col flex-1 min-h-0">
+        <!-- Filters -->
+        <div class="px-3 py-2.5 border-b border-line space-y-2 shrink-0">
+          <div class="flex items-center gap-1.5 flex-wrap">
+            <button type="button" data-filter="ALL" class="filter-chip rounded-lg bg-ink px-2.5 py-1.5 text-[11px] font-semibold text-white">All</button>
+            <button type="button" data-filter="OPEN" class="filter-chip rounded-lg border border-line bg-surface px-2.5 py-1.5 text-[11px] font-medium text-muted hover:bg-canvas">Open</button>
+            <button type="button" data-filter="CHRISTMAS" class="filter-chip rounded-lg border border-line bg-surface px-2.5 py-1.5 text-[11px] font-medium text-muted hover:bg-canvas">Christmas</button>
+            <button type="button" data-filter="CLEAN" class="filter-chip rounded-lg border border-line bg-surface px-2.5 py-1.5 text-[11px] font-medium text-muted hover:bg-canvas">Clean Burn</button>
+          </div>
+          <div class="flex items-center justify-between text-[11px] text-subtle">
+            <span id="gpsStatusLabel">Default view (North Delhi)</span>
+            <span id="spotCountLabel" class="tabular-nums">0 spots</span>
+          </div>
+        </div>
+
+        <!-- Scrollable Spot Cards -->
+        <div id="spotListContainer" class="flex-1 overflow-y-auto slim-scroll divide-y divide-line"></div>
+
+        <!-- Footer Attribution -->
+        <div class="border-t border-line bg-canvas px-3 py-2 text-[10px] text-subtle flex items-center justify-between shrink-0">
+          <span>OneFlame · AWS Serverless</span>
+          <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer" class="underline hover:text-ink">AQI by Open-Meteo</a>
+        </div>
+      </div>
+
+      <!-- Detail View -->
+      <div id="sidebarDetailView" class="hidden flex-col flex-1 min-h-0 overflow-y-auto slim-scroll"></div>
+    </aside>
+
+    <!-- Right Map Area -->
+    <section id="mapPanel" class="relative hidden lg:flex flex-1 min-w-0 min-h-0 bg-canvas">
+      <div id="map"></div>
+
+      <!-- Map Pick Mode Banner -->
+      <div
+        id="mapPickBanner"
+        class="hidden absolute top-3 left-1/2 -translate-x-1/2 z-[450] items-center gap-3 rounded-xl border border-ember bg-surface px-4 py-2.5 shadow-lg text-xs font-medium text-ink"
+      >
+        <span>Tap anywhere on the map to place your bonfire pin</span>
+        <button id="btnCancelMapPick" type="button" class="rounded-lg border border-line px-2.5 py-1 text-[11px] font-semibold text-muted hover:bg-canvas">Cancel</button>
+      </div>
+
+      <!-- Locate Me / Live GPS Button -->
+      <button
+        id="btnLocateMe"
+        type="button"
+        class="absolute top-3 right-3 z-[420] inline-flex items-center gap-1.5 rounded-xl border border-line bg-surface px-3 py-2 text-xs font-semibold text-ink shadow-md hover:bg-canvas transition"
+      >
+        <svg class="h-4 w-4 text-blue-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <circle cx="12" cy="12" r="3"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3"/>
+        </svg>
+        <span id="locateBtnText">Locate me</span>
+      </button>
+
+      <!-- Map Legend -->
+      <div class="absolute bottom-5 left-3 z-[420] flex items-center gap-3 rounded-lg border border-line bg-surface/95 px-3 py-1.5 text-[11px] font-medium text-muted shadow-sm backdrop-blur">
+        <span class="inline-flex items-center gap-1.5"><span class="h-2.5 w-2.5 rounded-full bg-ember"></span>Active</span>
+        <span class="inline-flex items-center gap-1.5"><span class="h-2.5 w-2.5 rounded-full bg-amber-600"></span>Ending soon</span>
+        <span class="inline-flex items-center gap-1.5"><span class="h-2.5 w-2.5 rounded-full bg-slate-500"></span>Full</span>
+      </div>
+    </section>
+  </main>
+
+  <!-- =====================================================================
+       AUTH GATE MODAL (Required Gmail/Email Login + Mandatory Instagram + Optional Snapchat)
+       ===================================================================== -->
+  <div id="modalAuth" class="auth-backdrop fixed inset-0 z-[1050] hidden items-center justify-center p-4 overflow-y-auto">
+    <div class="my-auto w-full max-w-md rounded-2xl border border-white/40 bg-surface p-5 sm:p-6 shadow-2xl space-y-4 max-h-[94vh] overflow-y-auto">
+      <!-- Brand Header -->
+      <div class="flex items-center gap-2.5">
+        <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-ember text-white shadow-sm">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
+            <path d="M12 2c.7 3.2-.5 5.4-2.1 7.2-.9 1-1.4 2.1-1.4 3.3 0 1.9 1.6 3.5 3.5 3.5s3.5-1.6 3.5-3.5c0-.8-.3-1.6-.7-2.2 1.8 1.2 3.2 3.3 3.2 5.7 0 3.3-2.7 6-6 6s-6-2.7-6-6c0-4.2 3.3-7.6 5.2-10.4.5-.8.8-2 .8-3.6z"/>
+          </svg>
+        </div>
+        <div>
+          <h1 class="text-lg font-bold text-ink leading-tight">Welcome to OneFlame</h1>
+          <p class="text-xs text-subtle">Sign in with your Gmail or email account to join nearby bonfires.</p>
+        </div>
+      </div>
+
+      <!-- View 1: Sign Up / Sign In Tabs -->
+      <div id="authFormSection" class="space-y-4">
+        <div class="grid grid-cols-2 rounded-xl bg-canvas p-1 border border-line">
+          <button id="tabAuthSignup" type="button" class="rounded-lg bg-surface py-2 text-xs font-semibold text-ink shadow-sm transition">Create Account</button>
+          <button id="tabAuthLogin" type="button" class="rounded-lg py-2 text-xs font-medium text-subtle hover:text-ink transition">Sign In</button>
+        </div>
+
+        <!-- Optional Official Google Sign-In Button (auto-renders only when GOOGLE_CLIENT_ID is set) -->
+        <div id="googleBtnContainer" class="hidden space-y-2.5">
+          <div id="googleSignInSlot" class="flex justify-center"></div>
+          <div class="flex items-center gap-2 text-[11px] text-subtle">
+            <div class="h-px flex-1 bg-line"></div>
+            <span>or use email &amp; password</span>
+            <div class="h-px flex-1 bg-line"></div>
+          </div>
+        </div>
+
+        <!-- Error Alert Box -->
+        <div id="authErrorBox" class="hidden rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700 leading-relaxed"></div>
+
+        <!-- Sign Up Form -->
+        <form id="signupForm" class="space-y-3" novalidate>
+          <div>
+            <label for="suName" class="block text-xs font-medium text-ink mb-1">Full Name <span class="text-ember">*</span></label>
+            <input id="suName" type="text" required autocomplete="name" placeholder="e.g. Krishna Agarwal" class="w-full rounded-xl border border-line px-3 py-2.5 text-sm outline-none focus:border-ember focus:ring-2 focus:ring-ember/15" />
+          </div>
+
+          <div>
+            <label for="suEmail" class="block text-xs font-medium text-ink mb-1">Gmail / Email Address <span class="text-ember">*</span></label>
+            <input id="suEmail" type="email" required autocomplete="email" placeholder="yourname@gmail.com" class="w-full rounded-xl border border-line px-3 py-2.5 text-sm outline-none focus:border-ember focus:ring-2 focus:ring-ember/15" />
+          </div>
+
+          <div>
+            <label for="suPassword" class="block text-xs font-medium text-ink mb-1">Password <span class="text-ember">*</span></label>
+            <div class="relative">
+              <input id="suPassword" type="password" required minlength="6" autocomplete="new-password" placeholder="Minimum 6 characters" class="w-full rounded-xl border border-line px-3 py-2.5 pr-14 text-sm outline-none focus:border-ember focus:ring-2 focus:ring-ember/15" />
+              <button type="button" data-toggle-pw="suPassword" class="absolute right-2.5 top-1/2 -translate-y-1/2 text-[11px] font-semibold text-subtle hover:text-ink px-1 py-1">Show</button>
+            </div>
+          </div>
+
+          <!-- Mandatory Instagram + Optional Snapchat -->
+          <div class="rounded-xl border border-line bg-canvas/70 p-3 space-y-2.5">
+            <div class="text-[11px] font-semibold text-ink">Social Profile (helps neighbors trust &amp; connect)</div>
+
+            <div>
+              <div class="flex items-center justify-between mb-1">
+                <label for="suInstagram" class="text-xs font-medium text-ink">Instagram username</label>
+                <span class="rounded-full bg-ember-soft border border-orange-200 px-2 py-0.5 text-[10px] font-semibold text-ember">Required</span>
+              </div>
+              <div class="relative">
+                <span class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm text-subtle">@</span>
+                <input id="suInstagram" type="text" required placeholder="your_instagram" class="w-full rounded-xl border border-line bg-surface pl-7 pr-3 py-2 text-sm outline-none focus:border-ember focus:ring-2 focus:ring-ember/15" />
+              </div>
+            </div>
+
+            <div>
+              <div class="flex items-center justify-between mb-1">
+                <label for="suSnapchat" class="text-xs font-medium text-ink">Snapchat username</label>
+                <span class="rounded-full bg-surface border border-line px-2 py-0.5 text-[10px] font-medium text-subtle">Optional</span>
+              </div>
+              <div class="relative">
+                <span class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm text-subtle">@</span>
+                <input id="suSnapchat" type="text" placeholder="your_snap (optional)" class="w-full rounded-xl border border-line bg-surface pl-7 pr-3 py-2 text-sm outline-none focus:border-ember focus:ring-2 focus:ring-ember/15" />
+              </div>
+            </div>
+          </div>
+
+          <button
+            id="btnSubmitSignup"
+            type="submit"
+            class="w-full rounded-xl bg-ember py-2.5 text-sm font-semibold text-white hover:bg-ember-hover disabled:opacity-60 disabled:cursor-not-allowed transition shadow-sm"
+          >
+            Create Account &amp; Enter Map
+          </button>
+        </form>
+
+        <!-- Sign In Form -->
+        <form id="loginForm" class="hidden space-y-3" novalidate>
+          <div>
+            <label for="liEmail" class="block text-xs font-medium text-ink mb-1">Gmail / Email Address</label>
+            <input id="liEmail" type="email" required autocomplete="email" placeholder="yourname@gmail.com" class="w-full rounded-xl border border-line px-3 py-2.5 text-sm outline-none focus:border-ember focus:ring-2 focus:ring-ember/15" />
+          </div>
+
+          <div>
+            <label for="liPassword" class="block text-xs font-medium text-ink mb-1">Password</label>
+            <div class="relative">
+              <input id="liPassword" type="password" required autocomplete="current-password" placeholder="Enter your password" class="w-full rounded-xl border border-line px-3 py-2.5 pr-14 text-sm outline-none focus:border-ember focus:ring-2 focus:ring-ember/15" />
+              <button type="button" data-toggle-pw="liPassword" class="absolute right-2.5 top-1/2 -translate-y-1/2 text-[11px] font-semibold text-subtle hover:text-ink px-1 py-1">Show</button>
+            </div>
+          </div>
+
+          <button
+            id="btnSubmitLogin"
+            type="submit"
+            class="w-full rounded-xl bg-ink py-2.5 text-sm font-semibold text-white hover:bg-gray-800 disabled:opacity-60 disabled:cursor-not-allowed transition shadow-sm"
+          >
+            Sign In
+          </button>
+        </form>
+      </div>
+
+      <!-- View 2: Mandatory Social Completion (if user signed in via Google without Instagram) -->
+      <div id="authCompleteSection" class="hidden space-y-3">
+        <div class="rounded-xl border border-orange-200 bg-ember-soft px-3 py-2.5 text-xs text-ember">
+          One last step! Add your <strong>Instagram username (required)</strong> to unlock the OneFlame bonfire map.
+        </div>
+        <div id="completeErrorBox" class="hidden rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700"></div>
+        <form id="completeProfileForm" class="space-y-3" novalidate>
+          <div>
+            <label for="cpName" class="block text-xs font-medium text-ink mb-1">Display Name <span class="text-ember">*</span></label>
+            <input id="cpName" type="text" required class="w-full rounded-xl border border-line px-3 py-2.5 text-sm outline-none focus:border-ember" />
+          </div>
+          <div>
+            <div class="flex items-center justify-between mb-1">
+              <label for="cpInstagram" class="text-xs font-medium text-ink">Instagram username</label>
+              <span class="rounded-full bg-ember-soft border border-orange-200 px-2 py-0.5 text-[10px] font-semibold text-ember">Required</span>
+            </div>
+            <div class="relative">
+              <span class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm text-subtle">@</span>
+              <input id="cpInstagram" type="text" required placeholder="your_instagram" class="w-full rounded-xl border border-line pl-7 pr-3 py-2.5 text-sm outline-none focus:border-ember" />
+            </div>
+          </div>
+          <div>
+            <div class="flex items-center justify-between mb-1">
+              <label for="cpSnapchat" class="text-xs font-medium text-ink">Snapchat username</label>
+              <span class="rounded-full bg-canvas border border-line px-2 py-0.5 text-[10px] font-medium text-subtle">Optional</span>
+            </div>
+            <div class="relative">
+              <span class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm text-subtle">@</span>
+              <input id="cpSnapchat" type="text" placeholder="your_snap (optional)" class="w-full rounded-xl border border-line pl-7 pr-3 py-2.5 text-sm outline-none focus:border-ember" />
+            </div>
+          </div>
+          <div class="flex gap-2">
+            <button id="btnCompleteProfile" type="submit" class="flex-1 rounded-xl bg-ember py-2.5 text-sm font-semibold text-white hover:bg-ember-hover disabled:opacity-60 transition">Save &amp; Continue</button>
+            <button id="btnCompleteSignOut" type="button" class="rounded-xl border border-line px-3 py-2.5 text-xs font-medium text-muted hover:bg-canvas">Sign Out</button>
+          </div>
+        </form>
+      </div>
+
+      <p class="text-[10px] text-center text-subtle">
+        Your email stays private and is never shown on the map. Only your display name and social handles appear when you host or join a fire.
+      </p>
+    </div>
+  </div>
+
+  <!-- =====================================================================
+       MODAL: ACCOUNT PROFILE (Edit Instagram / Snapchat / Sign Out)
+       ===================================================================== -->
+  <div id="modalProfile" class="modal-backdrop fixed inset-0 z-[1000] hidden items-center justify-center p-4 overflow-y-auto">
+    <div class="my-auto w-full max-w-md rounded-2xl border border-line bg-surface p-5 shadow-xl space-y-4 max-h-[92vh] overflow-y-auto">
+      <div class="flex items-start justify-between gap-2">
+        <div>
+          <h2 class="text-base font-bold text-ink">Your Account</h2>
+          <p id="profileEmailText" class="text-xs text-subtle mt-0.5"></p>
+        </div>
+        <button type="button" data-close-modal="modalProfile" class="rounded-lg p-1.5 text-subtle hover:bg-canvas" aria-label="Close">✕</button>
+      </div>
+
+      <div id="profileErrorBox" class="hidden rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700"></div>
+
+      <form id="profileForm" class="space-y-3" novalidate>
+        <div>
+          <label for="pfName" class="block text-xs font-medium text-ink mb-1">Display Name <span class="text-ember">*</span></label>
+          <input id="pfName" type="text" required class="w-full rounded-xl border border-line px-3 py-2 text-sm outline-none focus:border-ember" />
+        </div>
+        <div>
+          <div class="flex items-center justify-between mb-1">
+            <label for="pfInstagram" class="text-xs font-medium text-ink">Instagram username</label>
+            <span class="rounded-full bg-ember-soft border border-orange-200 px-2 py-0.5 text-[10px] font-semibold text-ember">Required</span>
+          </div>
+          <div class="relative">
+            <span class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm text-subtle">@</span>
+            <input id="pfInstagram" type="text" required class="w-full rounded-xl border border-line pl-7 pr-3 py-2 text-sm outline-none focus:border-ember" />
+          </div>
+        </div>
+        <div>
+          <div class="flex items-center justify-between mb-1">
+            <label for="pfSnapchat" class="text-xs font-medium text-ink">Snapchat username</label>
+            <span class="rounded-full bg-canvas border border-line px-2 py-0.5 text-[10px] font-medium text-subtle">Optional</span>
+          </div>
+          <div class="relative">
+            <span class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm text-subtle">@</span>
+            <input id="pfSnapchat" type="text" placeholder="Leave blank to skip" class="w-full rounded-xl border border-line pl-7 pr-3 py-2 text-sm outline-none focus:border-ember" />
+          </div>
+        </div>
+        <button id="btnSaveProfile" type="submit" class="w-full rounded-xl bg-ember py-2.5 text-sm font-semibold text-white hover:bg-ember-hover disabled:opacity-60 transition">Save Changes</button>
+      </form>
+
+      <div class="border-t border-line pt-3 flex items-center justify-between">
+        <span class="text-xs text-subtle">Switch account or log out</span>
+        <button id="btnSignOut" type="button" class="rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs font-semibold text-red-700 hover:bg-red-100 transition">Sign Out</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- =====================================================================
+       MODAL: 3-TAP "I'M COMING" CHECK-IN
+       ===================================================================== -->
+  <div id="modalCheckin" class="modal-backdrop fixed inset-0 z-[1000] hidden items-center justify-center p-4 overflow-y-auto">
+    <div class="my-auto w-full max-w-md rounded-2xl border border-line bg-surface p-5 shadow-xl space-y-4 max-h-[92vh] overflow-y-auto">
+      <div class="flex items-start justify-between gap-2">
+        <div>
+          <h2 class="text-base font-bold text-ink">I'm Coming</h2>
+          <p id="checkinSubtitle" class="text-xs text-subtle mt-0.5"></p>
+        </div>
+        <button type="button" data-close-modal="modalCheckin" class="rounded-lg p-1.5 text-subtle hover:bg-canvas" aria-label="Close">✕</button>
+      </div>
+
+      <form id="checkinForm" class="space-y-3.5">
+        <input id="checkinSpotId" type="hidden" />
+        <div>
+          <label for="checkinName" class="block text-xs font-medium text-ink mb-1">Your name</label>
+          <input id="checkinName" type="text" required maxlength="30" class="w-full rounded-xl border border-line px-3 py-2 text-sm outline-none focus:border-ember" />
+          <p id="checkinSocialNote" class="text-[11px] text-subtle mt-1"></p>
+        </div>
+
+        <div>
+          <div class="text-xs font-medium text-ink mb-1.5">Arriving in</div>
+          <div class="grid grid-cols-4 gap-1.5" id="etaGrid">
+            <button type="button" data-eta="5 mins" class="eta-btn rounded-lg border border-line bg-surface py-2 text-[11px] font-medium text-muted">5 mins</button>
+            <button type="button" data-eta="10 mins" class="eta-btn rounded-lg border border-ink bg-ink py-2 text-[11px] font-semibold text-white">10 mins</button>
+            <button type="button" data-eta="15 mins" class="eta-btn rounded-lg border border-line bg-surface py-2 text-[11px] font-medium text-muted">15 mins</button>
+            <button type="button" data-eta="25 mins" class="eta-btn rounded-lg border border-line bg-surface py-2 text-[11px] font-medium text-muted">25 mins</button>
+          </div>
+        </div>
+
+        <div>
+          <div class="text-xs font-medium text-ink mb-1.5">What are you bringing?</div>
+          <div id="bringGrid" class="flex flex-wrap gap-1.5"></div>
         </div>
 
         <button
-          id="btnToggleRadar"
-<!-- ... existing code ... -->
-        <!-- CREATE ACCOUNT FORM -->
-        <form id="signupForm" class="space-y-3">
-          <div>
-            <label for="suName" class="block text-xs font-medium text-ink mb-1">Full Name <span class="text-ember">*</span></label>
-            <input id="suName" type="text" required maxlength="40" placeholder="e.g. Krishna Sharma" class="w-full rounded-xl border border-line bg-surface px-3 py-2 text-sm text-ink outline-none focus:border-ember" />
-          </div>
-          <div>
-            <label for="suUsername" class="flex items-center justify-between text-xs font-medium text-ink mb-1">
-              <span>OneFlame Username <span class="text-ember">*</span></span>
-              <span class="rounded-full bg-ember-soft border border-orange-200 px-2 py-0.5 text-[10px] font-semibold text-ember">Public ID for ⭐ ratings</span>
-            </label>
-            <div class="relative">
-              <span class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-xs font-semibold text-subtle">@</span>
-              <input id="suUsername" type="text" required minlength="3" maxlength="20" placeholder="e.g. krishna_07" class="w-full rounded-xl border border-line bg-surface pl-7 pr-3 py-2 text-sm text-ink outline-none focus:border-ember" />
-            </div>
-          </div>
-          <div>
-            <label for="suEmail" class="block text-xs font-medium text-ink mb-1">Gmail / Email Address <span class="text-ember">*</span></label>
-<!-- ... existing code ... -->
-      <!-- Complete Profile Section (for existing or Google users missing @username / Instagram) -->
-      <div id="authCompleteSection" class="hidden space-y-3">
-        <div class="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800">
-          One quick step left — set your unique <strong>@username</strong> (for community ⭐ star ratings) and your <strong>mandatory Instagram username</strong>.
-        </div>
-        <div id="completeErrorBox" class="hidden rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs font-medium text-red-700"></div>
-        <form id="completeProfileForm" class="space-y-3">
-          <div>
-            <label for="cpName" class="block text-xs font-medium text-ink mb-1">Display Name <span class="text-ember">*</span></label>
-            <input id="cpName" type="text" required maxlength="40" class="w-full rounded-xl border border-line bg-surface px-3 py-2 text-sm text-ink outline-none focus:border-ember" />
-          </div>
-          <div>
-            <label for="cpUsername" class="block text-xs font-medium text-ink mb-1">OneFlame Username <span class="text-ember">*</span></label>
-            <div class="relative">
-              <span class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-xs font-semibold text-subtle">@</span>
-              <input id="cpUsername" type="text" required minlength="3" maxlength="20" placeholder="e.g. krishna_07" class="w-full rounded-xl border border-line bg-surface pl-7 pr-3 py-2 text-sm text-ink outline-none focus:border-ember" />
-            </div>
-          </div>
-          <div>
-            <label for="cpInstagram" class="block text-xs font-medium text-ink mb-1">Instagram Username <span class="text-ember">*</span></label>
-<!-- ... existing code ... -->
-      <div id="profileErrorBox" class="hidden rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs font-medium text-red-700"></div>
+          id="btnSubmitCheckin"
+          type="submit"
+          class="w-full rounded-xl bg-ember py-2.5 text-sm font-semibold text-white hover:bg-ember-hover disabled:opacity-60 disabled:cursor-not-allowed transition"
+        >
+          Confirm spot
+        </button>
+      </form>
+    </div>
+  </div>
 
-      <!-- User's Community Star Rating Summary -->
-      <div id="profileRatingCard" class="rounded-xl border border-line bg-canvas p-3 flex items-center justify-between gap-2">
+  <!-- =====================================================================
+       MODAL: + LIST A SPOT
+       ===================================================================== -->
+  <div id="modalCreate" class="modal-backdrop fixed inset-0 z-[1000] hidden items-center justify-center p-4 overflow-y-auto">
+    <div class="my-auto w-full max-w-lg rounded-2xl border border-line bg-surface p-5 shadow-xl space-y-4 max-h-[92vh] overflow-y-auto">
+      <div class="flex items-start justify-between gap-2">
         <div>
-          <div class="text-[11px] font-semibold text-subtle">Your Member Rating</div>
-          <div id="profileUsernameDisplay" class="text-sm font-bold text-ink mt-0.5">@username</div>
+          <h2 class="text-base font-bold text-ink">List a Bonfire Spot</h2>
+          <p class="text-xs text-subtle mt-0.5">We check within 500m first so neighbors can merge instead of lighting duplicate fires.</p>
         </div>
-        <div id="profileRatingBadge" class="inline-flex items-center gap-1 rounded-xl border border-amber-200 bg-amber-50 px-2.5 py-1.5 text-xs font-bold text-amber-800">⭐ New</div>
+        <button type="button" data-close-modal="modalCreate" class="rounded-lg p-1.5 text-subtle hover:bg-canvas" aria-label="Close">✕</button>
       </div>
 
-      <form id="profileForm" class="space-y-3">
-        <div>
-          <label for="pfName" class="block text-xs font-medium text-ink mb-1">Display Name</label>
-          <input id="pfName" type="text" required maxlength="40" class="w-full rounded-xl border border-line bg-surface px-3 py-2 text-sm text-ink outline-none focus:border-ember" />
-        </div>
-        <div>
-          <label for="pfUsername" class="block text-xs font-medium text-ink mb-1">OneFlame Username <span class="text-ember">*</span></label>
-          <div class="relative">
-            <span class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-xs font-semibold text-subtle">@</span>
-            <input id="pfUsername" type="text" required minlength="3" maxlength="20" placeholder="your_username" class="w-full rounded-xl border border-line bg-surface pl-7 pr-3 py-2 text-sm text-ink outline-none focus:border-ember" />
+      <form id="createForm" class="space-y-3">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label for="cTitle" class="block text-xs font-medium text-ink mb-1">Spot title</label>
+            <input id="cTitle" type="text" required maxlength="80" placeholder="e.g. Gate 3 Chai Fire" class="w-full rounded-xl border border-line px-3 py-2 text-sm outline-none focus:border-ember" />
+          </div>
+          <div>
+            <label for="cArea" class="block text-xs font-medium text-ink mb-1">Area / landmark</label>
+            <input id="cArea" type="text" required maxlength="80" placeholder="e.g. Near Metro Gate 3" class="w-full rounded-xl border border-line px-3 py-2 text-sm outline-none focus:border-ember" />
           </div>
         </div>
-        <div>
-          <label for="pfInstagram" class="block text-xs font-medium text-ink mb-1">Instagram Username <span class="text-ember">*</span></label>
-<!-- ... existing code ... -->
-        <!-- Location Picker (Clean GPS / Map Pin — No Raw Latitude/Longitude Inputs) -->
-        <div class="rounded-xl border border-line bg-canvas p-3 space-y-2">
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+          <div>
+            <label for="cVibe" class="block text-xs font-medium text-ink mb-1">Vibe</label>
+            <select id="cVibe" class="w-full rounded-xl border border-line bg-surface px-2.5 py-2 text-xs outline-none focus:border-ember">
+              <option>Christmas Hangout</option>
+              <option>Chai &amp; Stories</option>
+              <option>Chill Acoustic</option>
+              <option>Just Warmth</option>
+            </select>
+          </div>
+          <div>
+            <label for="cAccess" class="block text-xs font-medium text-ink mb-1">Access</label>
+            <select id="cAccess" class="w-full rounded-xl border border-line bg-surface px-2.5 py-2 text-xs outline-none focus:border-ember">
+              <option>Public</option>
+              <option>Campus</option>
+              <option>Society</option>
+            </select>
+          </div>
+          <div>
+            <label for="cFuel" class="block text-xs font-medium text-ink mb-1">Fuel type</label>
+            <select id="cFuel" class="w-full rounded-xl border border-line bg-surface px-2.5 py-2 text-xs outline-none focus:border-ember">
+              <option>Dry Wood</option>
+              <option>Eco-Briquettes</option>
+              <option>Smokeless Coal</option>
+              <option>Outdoor Heater</option>
+              <option>Mixed Wood</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Location Coordinates -->
+        <div class="rounded-xl border border-line bg-canvas/60 p-3 space-y-2">
           <div class="flex flex-wrap items-center justify-between gap-2">
             <span class="text-xs font-medium text-ink">Bonfire Location</span>
             <div class="flex gap-1.5">
-              <button id="btnUseMyGpsCreate" type="button" class="rounded-lg border border-line bg-surface px-2.5 py-1 text-[11px] font-medium text-ink hover:bg-canvas">📍 Use my GPS</button>
-              <button id="btnPickOnMap" type="button" class="rounded-lg border border-ember/40 bg-ember-soft px-2.5 py-1 text-[11px] font-semibold text-ember hover:brightness-95">🗺️ Pick on map</button>
+              <button id="btnUseMyGpsCreate" type="button" class="rounded-lg border border-line bg-surface px-2.5 py-1 text-[11px] font-medium text-ink hover:bg-gray-100">Use my GPS</button>
+              <button id="btnPickOnMap" type="button" class="rounded-lg border border-ember/40 bg-ember-soft px-2.5 py-1 text-[11px] font-semibold text-ember hover:bg-orange-100">Pick on map</button>
             </div>
           </div>
-          <div id="createLocationStatus" class="text-[11px] text-subtle">
-            Tap <strong>Use my GPS</strong> or <strong>Pick on map</strong> to place your bonfire pin.
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label for="cLat" class="block text-[10px] text-subtle mb-0.5">Latitude</label>
+              <input id="cLat" type="number" step="any" required value="28.6908" class="w-full rounded-lg border border-line bg-surface px-2.5 py-1.5 text-xs tabular-nums outline-none focus:border-ember" />
+            </div>
+            <div>
+              <label for="cLng" class="block text-[10px] text-subtle mb-0.5">Longitude</label>
+              <input id="cLng" type="number" step="any" required value="77.2102" class="w-full rounded-lg border border-line bg-surface px-2.5 py-1.5 text-xs tabular-nums outline-none focus:border-ember" />
+            </div>
           </div>
-          <input id="cLat" type="hidden" value="28.6908" />
-          <input id="cLng" type="hidden" value="77.2102" />
         </div>
-<!-- ... existing code ... -->
+
+        <!-- Capacity & Duration -->
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label for="cStartPeople" class="block text-xs font-medium text-ink mb-1">People here now</label>
+            <input id="cStartPeople" type="number" min="1" max="50" value="2" required class="w-full rounded-xl border border-line px-3 py-2 text-sm tabular-nums outline-none focus:border-ember" />
+          </div>
+          <div>
+            <label for="cMaxCap" class="block text-xs font-medium text-ink mb-1">Max capacity</label>
+            <input id="cMaxCap" type="number" min="2" max="50" value="10" required class="w-full rounded-xl border border-line px-3 py-2 text-sm tabular-nums outline-none focus:border-ember" />
+          </div>
+        </div>
+
+        <div>
+          <div class="text-xs font-medium text-ink mb-1.5">Estimated burn duration</div>
+          <div class="grid grid-cols-4 gap-1.5">
+            <button type="button" data-dur="60" class="dur-btn rounded-lg border border-line bg-surface py-2 text-[11px] font-medium text-muted">60m</button>
+            <button type="button" data-dur="90" class="dur-btn rounded-lg border border-line bg-surface py-2 text-[11px] font-medium text-muted">90m</button>
+            <button type="button" data-dur="120" class="dur-btn rounded-lg border border-ink bg-ink py-2 text-[11px] font-medium text-white">120m</button>
+            <button type="button" data-dur="180" class="dur-btn rounded-lg border border-line bg-surface py-2 text-[11px] font-medium text-muted">180m</button>
+          </div>
+        </div>
+
+        <!-- Wish List -->
+        <div>
+          <div class="text-xs font-medium text-ink mb-1.5">Wish list (what can guests bring?)</div>
+          <div class="flex flex-wrap gap-2 text-xs text-muted">
+            <label class="inline-flex items-center gap-1.5 rounded-lg border border-line px-2.5 py-1.5 cursor-pointer"><input type="checkbox" class="c-wish accent-ember" value="Dry Wood" checked />Dry Wood</label>
+            <label class="inline-flex items-center gap-1.5 rounded-lg border border-line px-2.5 py-1.5 cursor-pointer"><input type="checkbox" class="c-wish accent-ember" value="Chai / Cups" checked />Chai / Cups</label>
+            <label class="inline-flex items-center gap-1.5 rounded-lg border border-line px-2.5 py-1.5 cursor-pointer"><input type="checkbox" class="c-wish accent-ember" value="Peanuts" />Peanuts</label>
+            <label class="inline-flex items-center gap-1.5 rounded-lg border border-line px-2.5 py-1.5 cursor-pointer"><input type="checkbox" class="c-wish accent-ember" value="Guitar" />Guitar</label>
+          </div>
+        </div>
+
+        <div>
+          <label for="cHostNote" class="block text-xs font-medium text-ink mb-1">Host note (optional)</label>
+          <textarea id="cHostNote" rows="2" maxlength="200" placeholder="e.g. Gate stays open until 11 PM, hot tea ready." class="w-full rounded-xl border border-line px-3 py-2 text-sm outline-none focus:border-ember"></textarea>
+        </div>
+
+        <!-- Optional Live Camera Snapshot -->
+        <div class="space-y-2">
+          <div class="flex items-center justify-between gap-2">
+            <label for="cPhoto" class="text-xs font-medium text-ink">Live camera snapshot (optional)</label>
+            <span class="text-[10px] text-subtle">Camera only · auto-compressed</span>
+          </div>
+          <input id="cPhoto" type="file" accept="image/*" capture="environment" class="block w-full text-xs text-subtle file:mr-3 file:rounded-lg file:border file:border-line file:bg-canvas file:px-3 file:py-1.5 file:text-xs file:font-medium file:text-ink hover:file:bg-gray-100" />
+          <div id="photoPreviewWrap" class="hidden items-center gap-3 rounded-xl border border-line p-2 bg-canvas">
+            <img id="photoPreviewImg" alt="Live preview" class="h-14 w-14 rounded-lg object-cover border border-line" />
+            <div class="flex-1 text-xs text-muted">Snapshot ready to upload.</div>
+            <button id="btnRemovePhoto" type="button" class="rounded-lg border border-line bg-surface px-2.5 py-1 text-[11px] font-medium text-muted hover:bg-gray-100">Remove</button>
+          </div>
+        </div>
+
+        <button
+          id="btnSubmitCreate"
+          type="submit"
+          class="w-full rounded-xl bg-ember py-2.5 text-sm font-semibold text-white hover:bg-ember-hover disabled:opacity-60 disabled:cursor-not-allowed transition"
+        >
+          Check nearby fires &amp; list spot
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- =====================================================================
+       MODAL: 500M MERGE BEFORE YOU LIGHT RADAR
+       ===================================================================== -->
+  <div id="modalMerge" class="modal-backdrop fixed inset-0 z-[1010] hidden items-center justify-center p-4 overflow-y-auto">
+    <div class="my-auto w-full max-w-md rounded-2xl border border-line bg-surface p-5 shadow-xl space-y-4">
+      <div class="flex items-start justify-between gap-2">
+        <div>
+          <span class="inline-flex rounded-full bg-ember-soft px-2.5 py-0.5 text-[10px] font-semibold text-ember mb-1.5">500m Merge Radar</span>
+          <h2 class="text-base font-bold text-ink">A bonfire is already burning nearby!</h2>
+        </div>
+        <button type="button" data-close-modal="modalMerge" class="rounded-lg p-1.5 text-subtle hover:bg-canvas" aria-label="Close">✕</button>
+      </div>
+
+      <div id="mergeCandidateCard" class="rounded-xl border border-line bg-canvas p-3 text-xs space-y-1"></div>
+
+      <p class="text-xs text-muted">Joining this active fire saves an estimated <strong>2 kg of dry wood</strong> and reduces local smoke tonight.</p>
+
+      <div class="space-y-2">
+        <button id="btnMergeJoin" type="button" class="w-full rounded-xl bg-ember py-2.5 text-sm font-semibold text-white hover:bg-ember-hover transition">
+          Join existing fire instead
+        </button>
+        <button id="btnMergeStartAnyway" type="button" class="w-full rounded-xl border border-line bg-surface py-2.5 text-xs font-semibold text-muted hover:bg-canvas transition">
+          Start new fire anyway
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- =====================================================================
+       MODAL: SPOT CREATED (HOST PIN)
+       ===================================================================== -->
+  <div id="modalCreated" class="modal-backdrop fixed inset-0 z-[1010] hidden items-center justify-center p-4 overflow-y-auto">
+    <div class="my-auto w-full max-w-sm rounded-2xl border border-line bg-surface p-5 shadow-xl text-center space-y-4">
+      <div class="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-emerald-50 text-emerald-600 text-xl font-bold">✓</div>
+      <div>
+        <h2 class="text-base font-bold text-ink">Your bonfire is live!</h2>
+        <p class="text-xs text-subtle mt-1">Save this 4-digit Host PIN to update status, add time, or end the fire early.</p>
+      </div>
+      <div class="rounded-xl border border-line bg-canvas py-3 px-4 flex items-center justify-center gap-3">
+        <span id="createdPinDisplay" class="text-2xl font-bold tracking-[0.25em] text-ink tabular-nums">----</span>
+        <button id="btnCopyPin" type="button" class="rounded-lg border border-line bg-surface px-2.5 py-1 text-[11px] font-semibold text-ink hover:bg-gray-100">Copy</button>
+      </div>
+      <div class="flex gap-2">
+        <button id="btnOpenHostAfterCreate" type="button" class="flex-1 rounded-xl bg-ink py-2.5 text-xs font-semibold text-white hover:bg-gray-800">Open Host Panel</button>
+        <button type="button" data-close-modal="modalCreated" class="flex-1 rounded-xl border border-line py-2.5 text-xs font-semibold text-muted hover:bg-canvas">Done</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- =====================================================================
+       MODAL: HOST PANEL
+       ===================================================================== -->
+  <div id="modalHost" class="modal-backdrop fixed inset-0 z-[1000] hidden items-center justify-center p-4 overflow-y-auto">
+    <div class="my-auto w-full max-w-md rounded-2xl border border-line bg-surface p-5 shadow-xl space-y-4 max-h-[92vh] overflow-y-auto">
+      <div class="flex items-start justify-between gap-2">
+        <div>
+          <h2 class="text-base font-bold text-ink">Host Panel</h2>
+          <p class="text-xs text-subtle mt-0.5">Enter your 4-digit Host PIN to manage your bonfire.</p>
+        </div>
+        <button type="button" data-close-modal="modalHost" class="rounded-lg p-1.5 text-subtle hover:bg-canvas" aria-label="Close">✕</button>
+      </div>
+
+      <form id="hostUnlockForm" class="flex gap-2">
+        <input id="hostPinInput" type="text" inputmode="numeric" maxlength="6" placeholder="Enter 4-digit PIN" class="flex-1 rounded-xl border border-line px-3 py-2 text-sm tabular-nums outline-none focus:border-ink" />
+        <button
+          id="btnHostUnlock"
+          type="submit"
+          class="rounded-xl bg-ink px-4 py-2 text-xs font-semibold text-white hover:bg-gray-800 disabled:opacity-60 disabled:cursor-not-allowed transition"
+        >
+          Unlock
+        </button>
+      </form>
+
+      <div id="hostHelperBar" class="text-[11px] text-subtle"></div>
+      <div id="hostPanelBody" class="space-y-3"></div>
+    </div>
+  </div>
+
+  <!-- =====================================================================
+       TOAST CONTAINER
+       ===================================================================== -->
+  <div id="toastWrap" class="fixed bottom-4 right-4 z-[1200] flex flex-col gap-2 max-w-[90vw] sm:max-w-sm pointer-events-none"></div>
+
+  <!-- =====================================================================
+       APPLICATION SCRIPT
+       ===================================================================== -->
+  <script>
+    /* =====================================================================
+       CONFIG (Your Live AWS API Gateway Endpoint)
+       ===================================================================== */
+    const API_BASE_URL = "https://m9sotgqaz3.execute-api.ap-southeast-2.amazonaws.com";
+
+    // Optional: Paste a Google Cloud OAuth 2.0 Client ID here later to enable one-tap "Continue with Google".
+    // Leave empty to use OneFlame's built-in AWS Gmail/email account system with zero extra setup.
+    const GOOGLE_CLIENT_ID = "";
+
+    const STORAGE_TOKEN = "oneflame_auth_token_v1";
+    const STORAGE_PINS = "oneflame_host_pins_v1";
+    const STORAGE_DEVICE = "oneflame_device_id_v1";
+    const DEFAULT_CENTER = { lat: 28.6914, lng: 77.2116 };
+
+    /* =====================================================================
+       STATE
+       ===================================================================== */
+    let authToken = safeGetStorage(STORAGE_TOKEN) || "";
+    let currentUser = null;
+
+    let spots = [];
+    let impact = { firesAvoided: 0, woodSavedKg: 0, co2SavedKg: 0 };
+    let activeFilter = "ALL";
+    let selectedSpotId = null;
+
+    let userCoords = null;
+    let map = null;
+    let markersLayer = null;
+    let userMarker = null;
+    let pickMarker = null;
+    let isPickingOnMap = false;
+
+    let checkinEta = "10 mins";
+    let checkinBringing = "Just coming for warmth";
+    let createDuration = 120;
+    let createPhotoDataUrl = null;
+    let pendingCreatePayload = null;
+    let mergeCandidate = null;
+    let unlockedHostSpotId = null;
+    let unlockedHostPin = null;
+    let pendingFlagConfirmId = null;
+
+    /* =====================================================================
+       SAFE STORAGE & HELPERS
+       ===================================================================== */
+    function safeGetStorage(key) {
+      try { return window.localStorage.getItem(key) || ""; } catch (_) { return ""; }
+    }
+    function safeSetStorage(key, val) {
+      try { window.localStorage.setItem(key, val); } catch (_) {}
+    }
+    function safeRemoveStorage(key) {
+      try { window.localStorage.removeItem(key); } catch (_) {}
+    }
+
+    function nowSec() {
+      return Math.floor(Date.now() / 1000);
+    }
+
+    function getDeviceId() {
+      let id = safeGetStorage(STORAGE_DEVICE);
+      if (!id) {
+        id = "dev-" + Math.random().toString(36).slice(2, 10);
+        safeSetStorage(STORAGE_DEVICE, id);
+      }
+      return id;
+    }
+
+    function getSessionPins() {
+      try {
+        const parsed = JSON.parse(safeGetStorage(STORAGE_PINS) || "[]");
+        return Array.isArray(parsed) ? parsed : [];
+      } catch (_) {
+        return [];
+      }
+    }
+
+    function rememberSessionPin(pin, title) {
+      const list = getSessionPins().filter((x) => String(x.pin) !== String(pin));
+      list.unshift({ pin: String(pin), title: String(title || "Bonfire") });
+      safeSetStorage(STORAGE_PINS, JSON.stringify(list.slice(0, 5)));
+    }
+
+    function forgetSessionPin(pin) {
+      const list = getSessionPins().filter((x) => String(x.pin) !== String(pin));
+      safeSetStorage(STORAGE_PINS, JSON.stringify(list));
+    }
+
+    function escapeHtml(val) {
+      return String(val ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+    }
+
+    function normalizeSocialHandle(raw, platform) {
+      let text = String(raw || "").trim();
+      if (!text) return "";
+      if (platform === "instagram") {
+        text = text.replace(/^https?:\/\/(www\.)?instagram\.com\//i, "");
+      } else if (platform === "snapchat") {
+        text = text.replace(/^https?:\/\/(www\.)?snapchat\.com\/add\//i, "");
+      }
+      return text.split("?")[0].split("#")[0].replace(/^\/+|\/+$/g, "").replace(/^@+/, "").trim();
+    }
+
     function isValidEmail(email) {
       return /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(String(email || "").trim());
-    }
-
-    function normalizeUsername(raw) {
-      return String(raw || "").trim().replace(/^@+/, "").toLowerCase();
-    }
-
-    function isValidUsername(handle) {
-      return /^[a-z0-9._]{3,20}$/.test(handle);
     }
 
     function isValidInstagram(handle) {
       return /^[A-Za-z0-9._]{1,30}$/.test(handle);
     }
 
-    function formatRatingBadge(avg, count) {
-      const c = Number(count || 0);
-      const a = Number(avg || 0);
-      if (c <= 0 || a <= 0) return "⭐ New";
-      return `⭐ ${a.toFixed(1)} (${c})`;
+    function isValidSnapchat(handle) {
+      return !handle || /^[A-Za-z0-9._-]{3,15}$/.test(handle);
     }
 
-    function renderStarRaterHtml(spotId, targetUsername, currentGivenStars) {
-      const given = Number(currentGivenStars || 0);
-      return `
-        <div class="inline-flex items-center gap-0.5" data-star-group="${escapeHtml(targetUsername)}">
-          ${[1, 2, 3, 4, 5]
-            .map((star) => {
-              const filled = star <= given;
-              return `<button
-                type="button"
-                data-rate-spot="${escapeHtml(spotId)}"
-                data-rate-user="${escapeHtml(targetUsername)}"
-                data-rate-stars="${star}"
-                title="Give ${star} star${star > 1 ? "s" : ""} to @${escapeHtml(targetUsername)}"
-                class="star-rate-btn text-base leading-none px-0.5 transition transform hover:scale-125 active:scale-95 ${filled ? "text-amber-500" : "text-line hover:text-amber-400"}"
-              >★</button>`;
-            })
-            .join("")}
-        </div>`;
+    function igUrl(handle) {
+      return `https://www.instagram.com/${encodeURIComponent(handle)}/`;
     }
-// ... existing code ...
+
+    function snapUrl(handle) {
+      return `https://www.snapchat.com/add/${encodeURIComponent(handle)}`;
+    }
+
+    function haversineMeters(lat1, lon1, lat2, lon2) {
+      const R = 6371000;
+      const toRad = (deg) => (deg * Math.PI) / 180;
+      const dLat = toRad(lat2 - lat1);
+      const dLon = toRad(lon2 - lon1);
+      const a =
+        Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+        Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) *
+        Math.sin(dLon / 2) * Math.sin(dLon / 2);
+      return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+    }
+
+    function formatDistance(lat, lng) {
+      const origin = userCoords || DEFAULT_CENTER;
+      const meters = haversineMeters(origin.lat, origin.lng, Number(lat), Number(lng));
+      if (!Number.isFinite(meters)) return "";
+      return meters < 1000 ? `${Math.round(meters)} m` : `${(meters / 1000).toFixed(1)} km`;
+    }
+
+    function formatTimeLeft(expiresAt) {
+      const diff = Math.max(0, Number(expiresAt || 0) - nowSec());
+      if (diff <= 0) return "Ended";
+      const mins = Math.floor(diff / 60);
+      const secs = diff % 60;
+      if (mins >= 60) {
+        const hrs = Math.floor(mins / 60);
+        const remM = mins % 60;
+        return `${hrs}h ${remM}m left`;
+      }
+      return `${mins}m ${String(secs).padStart(2, "0")}s left`;
+    }
+
+    function formatAgo(ts) {
+      const diff = Math.max(0, nowSec() - Number(ts || nowSec()));
+      if (diff < 60) return "just now";
+      const mins = Math.floor(diff / 60);
+      if (mins < 60) return `${mins}m ago`;
+      return `${Math.floor(mins / 60)}h ago`;
+    }
+
+    function showToast(message, type = "info") {
+      const wrap = document.getElementById("toastWrap");
+      const el = document.createElement("div");
+      const styles =
+        type === "success"
+          ? "bg-emerald-700 text-white border-emerald-800"
+          : type === "error"
+          ? "bg-red-700 text-white border-red-800"
+          : "bg-ink text-white border-gray-800";
+      el.className = `pointer-events-auto rounded-xl border px-3.5 py-2.5 text-xs font-medium shadow-lg transition-all duration-200 ${styles}`;
+      el.textContent = String(message || "Done");
+      wrap.appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = "0";
+        setTimeout(() => el.remove(), 220);
+      }, 3600);
+    }
+
+    function openModal(id) {
+      const el = document.getElementById(id);
+      if (!el) return;
+      el.classList.remove("hidden");
+      el.classList.add("flex");
+    }
+
+    function closeModal(id) {
+      const el = document.getElementById(id);
+      if (!el) return;
+      el.classList.add("hidden");
+      el.classList.remove("flex");
+    }
+
+    /* =====================================================================
+       API CLIENT (Translates Raw Server Errors Into Friendly English)
+       ===================================================================== */
+    function formatFriendlyApiError(path, status, data, fallbackMsg) {
+      const raw = String(data?.error || data?.message || "").trim();
+
+      // Never dump raw JSON objects to users
+      const looksLikeJson = raw.startsWith("{") || raw.startsWith("[");
+
+      if (status === 404 && (path.startsWith("/auth/") || raw === "Not Found")) {
+        return "Account routes aren't enabled on AWS API Gateway yet. Deploy the updated lambda_function.py and add route ANY /{proxy+} pointing to your Lambda.";
+      }
+      if (raw === "Internal Server Error" || (status >= 500 && (!raw || looksLikeJson))) {
+        return "Server issue on AWS Lambda. Make sure the latest lambda_function.py is deployed.";
+      }
+      if (raw === "Missing Authentication Token") {
+        return "This API route isn't configured in API Gateway yet. Add ANY /{proxy+} to fix it.";
+      }
+      if (raw && !looksLikeJson) {
+        return raw;
+      }
+      return fallbackMsg;
+    }
+
+    async function apiFetch(path, options = {}, fallbackMsg = "Something went wrong. Please try again.") {
+      const method = String(options.method || "GET").toUpperCase();
+      const headers = { ...(options.headers || {}) };
+      let body = options.body;
+
+      // Send authToken inside the POST JSON body instead of an Authorization header
+      // so AWS API Gateway never rejects calls with a CORS preflight error.
+      if (method === "POST") {
+        let parsedBody = {};
+        if (typeof body === "string" && body.trim()) {
+          try { parsedBody = JSON.parse(body); } catch (_) { parsedBody = {}; }
+        } else if (body && typeof body === "object") {
+          parsedBody = { ...body };
+        }
+        if (authToken && !parsedBody.authToken) {
+          parsedBody.authToken = authToken;
+        }
+        body = JSON.stringify(parsedBody);
+        if (!headers["Content-Type"]) {
+          headers["Content-Type"] = "application/json";
+        }
+      }
+
+      let res;
+      try {
+        res = await fetch(`${API_BASE_URL}${path}`, { ...options, method, headers, body });
+      } catch (_) {
+        throw new Error("Could not reach AWS backend. Check your internet connection or CORS settings.");
+      }
+
+      const contentType = res.headers.get("content-type") || "";
+      let data = {};
+      if (contentType.includes("application/json")) {
+        data = await res.json().catch(() => ({}));
+      } else {
+        const text = await res.text().catch(() => "");
+        if (text && text.trim().startsWith("{")) {
+          try { data = JSON.parse(text); } catch (_) { data = {}; }
+        }
+      }
+
+      if (!res.ok) {
+        // Expired/invalid session token on protected route -> prompt sign-in cleanly
+        if (res.status === 401 && !path.startsWith("/auth/login") && !path.startsWith("/auth/register") && !path.startsWith("/auth/google")) {
+          clearAuthSession(false);
+          showAuthGate("login");
+        }
+        throw new Error(formatFriendlyApiError(path, res.status, data, fallbackMsg));
+      }
+
+      return data;
+    }
+
+    /* =====================================================================
+       AUTH & PROFILE HELPERS
+       ===================================================================== */
+    function saveAuthSession(token, user) {
+      authToken = token;
+      currentUser = user;
+      safeSetStorage(STORAGE_TOKEN, token);
+      updateHeaderProfileUI();
+    }
+
+    function clearAuthSession(notify = true) {
+      authToken = "";
+      currentUser = null;
+      unlockedHostPin = null;
+      unlockedHostSpotId = null;
+      safeRemoveStorage(STORAGE_TOKEN);
+      updateHeaderProfileUI();
+      if (notify) showToast("You have been signed out.");
+    }
+
     function updateHeaderProfileUI() {
       const btn = document.getElementById("btnOpenProfile");
       const avatar = document.getElementById("headerAvatar");
       const label = document.getElementById("headerUserHandle");
-      if (!btn || !avatar || !label) return;
-      if (currentUser && currentUser.instagram && currentUser.username) {
+      if (currentUser && currentUser.instagram) {
         btn.classList.remove("hidden");
         btn.classList.add("inline-flex");
         avatar.textContent = (currentUser.name || "U").charAt(0).toUpperCase();
-        const rSuffix = Number(currentUser.ratingCount || 0) > 0 ? ` · ⭐${Number(currentUser.ratingAvg).toFixed(1)}` : "";
-        label.textContent = `@${currentUser.username}${rSuffix}`;
+        label.textContent = `@${currentUser.instagram}`;
       } else {
         btn.classList.add("hidden");
         btn.classList.remove("inline-flex");
       }
     }
-// ... existing code ...
+
+    function showAuthError(boxId, msg) {
+      const box = document.getElementById(boxId);
+      if (!msg) {
+        box.classList.add("hidden");
+        box.textContent = "";
+      } else {
+        box.textContent = msg;
+        box.classList.remove("hidden");
+      }
+    }
+
+    function switchAuthTab(mode) {
+      const tabSignup = document.getElementById("tabAuthSignup");
+      const tabLogin = document.getElementById("tabAuthLogin");
+      const suForm = document.getElementById("signupForm");
+      const liForm = document.getElementById("loginForm");
+      showAuthError("authErrorBox", "");
+
+      if (mode === "login") {
+        tabLogin.className = "rounded-lg bg-surface py-2 text-xs font-semibold text-ink shadow-sm transition";
+        tabSignup.className = "rounded-lg py-2 text-xs font-medium text-subtle hover:text-ink transition";
+        liForm.classList.remove("hidden");
+        suForm.classList.add("hidden");
+      } else {
+        tabSignup.className = "rounded-lg bg-surface py-2 text-xs font-semibold text-ink shadow-sm transition";
+        tabLogin.className = "rounded-lg py-2 text-xs font-medium text-subtle hover:text-ink transition";
+        suForm.classList.remove("hidden");
+        liForm.classList.add("hidden");
+      }
+    }
+
+    function showAuthGate(mode = "signup") {
+      document.getElementById("authFormSection").classList.remove("hidden");
+      document.getElementById("authCompleteSection").classList.add("hidden");
+      showAuthError("authErrorBox", "");
+      switchAuthTab(mode);
+      openModal("modalAuth");
+    }
+
     function showCompleteProfileGate() {
       document.getElementById("authFormSection").classList.add("hidden");
       document.getElementById("authCompleteSection").classList.remove("hidden");
       showAuthError("completeErrorBox", "");
       document.getElementById("cpName").value = currentUser?.name || "";
-      document.getElementById("cpUsername").value = currentUser?.username || "";
       document.getElementById("cpInstagram").value = currentUser?.instagram || "";
       document.getElementById("cpSnapchat").value = currentUser?.snapchat || "";
       openModal("modalAuth");
-      startAuthEmbers();
     }
-// ... existing code ...
+
+    function enterAppAfterAuth() {
+      closeModal("modalAuth");
+      updateHeaderProfileUI();
+      if (map) {
+        setTimeout(() => map.invalidateSize(), 150);
+      }
+      syncData();
+    }
+
+    function initOptionalGoogleSignIn() {
+      if (!GOOGLE_CLIENT_ID) return;
+      const script = document.createElement("script");
+      script.src = "https://accounts.google.com/gsi/client";
+      script.async = true;
+      script.defer = true;
+      script.onload = () => {
+        if (!window.google?.accounts?.id) return;
+        document.getElementById("googleBtnContainer").classList.remove("hidden");
+        window.google.accounts.id.initialize({
+          client_id: GOOGLE_CLIENT_ID,
+          callback: async (response) => {
+            try {
+              const data = await apiFetch(
+                "/auth/google",
+                {
+                  method: "POST",
+                  body: JSON.stringify({ idToken: response.credential })
+                },
+                "Google Sign-In failed."
+              );
+              saveAuthSession(data.token, data.user);
+              if (data.user.needsProfile) {
+                showCompleteProfileGate();
+              } else {
+                showToast(`Welcome, ${data.user.name}!`, "success");
+                enterAppAfterAuth();
+              }
+            } catch (err) {
+              showAuthError("authErrorBox", err.message);
+            }
+          }
+        });
+        window.google.accounts.id.renderButton(
+          document.getElementById("googleSignInSlot"),
+          { theme: "outline", size: "large", width: 320, text: "continue_with" }
+        );
+      };
+      document.head.appendChild(script);
+    }
+
+    /* =====================================================================
+       AWS DATA API CALLS
+       ===================================================================== */
+    async function syncData() {
+      try {
+        const data = await apiFetch("/spots", {}, "Could not load nearby bonfires.");
+        spots = Array.isArray(data.spots) ? data.spots : [];
+        if (data.impact) impact = data.impact;
+        renderImpact();
+        renderList();
+        renderMapMarkers();
+        renderSidebarMode();
+      } catch (err) {
+        showToast(err.message, "error");
+      }
+    }
+
+    async function fetchLiveAqi(lat, lng) {
+      try {
+        const url = `https://air-quality-api.open-meteo.com/v1/air-quality?latitude=${lat}&longitude=${lng}&current=us_aqi`;
+        const res = await fetch(url);
+        if (!res.ok) return;
+        const json = await res.json();
+        const aqi = Math.round(Number(json?.current?.us_aqi));
+        if (!Number.isFinite(aqi) || aqi <= 0) return;
+
+        const dot = document.getElementById("aqiDot");
+        const txt = document.getElementById("aqiText");
+        let label = "Good";
+        let color = "bg-emerald-500";
+        if (aqi >= 300) { label = "Hazardous"; color = "bg-purple-700"; }
+        else if (aqi >= 200) { label = "Very Poor"; color = "bg-red-600"; }
+        else if (aqi >= 150) { label = "Unhealthy"; color = "bg-orange-600"; }
+        else if (aqi >= 100) { label = "Moderate"; color = "bg-amber-500"; }
+        else if (aqi >= 50) { label = "Fair"; color = "bg-yellow-500"; }
+
+        dot.className = `h-2 w-2 rounded-full ${color}`;
+        txt.textContent = `AQI ${aqi} · ${label}`;
+
+        if (aqi >= 200) {
+          document.getElementById("smogBannerText").innerHTML =
+            `<strong>High Smog Mode (AQI ${aqi}):</strong> Air quality is poor. Please merge into existing clean-burn bonfires instead of lighting new fires tonight.`;
+          document.getElementById("smogBanner").classList.remove("hidden");
+        }
+      } catch (_) {}
+    }
+
+    /* =====================================================================
+       MAP SETUP (Full-Color Esri Street Map via Leaflet)
+       ===================================================================== */
+    function initMap() {
+      map = L.map("map", { zoomControl: true }).setView([DEFAULT_CENTER.lat, DEFAULT_CENTER.lng], 15);
+      L.tileLayer(
+        "https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}",
+        {
+          attribution: "Tiles &copy; Esri",
+          maxZoom: 19
+        }
+      ).addTo(map);
+
+      markersLayer = L.layerGroup().addTo(map);
+
       map.on("click", (e) => {
         if (!isPickingOnMap) return;
         const { lat, lng } = e.latlng;
         document.getElementById("cLat").value = lat.toFixed(5);
         document.getElementById("cLng").value = lng.toFixed(5);
-        const locStatus = document.getElementById("createLocationStatus");
-        if (locStatus) {
-          locStatus.innerHTML = `<span class="font-semibold text-emerald-700">✓ Bonfire pin placed on the map!</span>`;
-        }
         if (pickMarker) map.removeLayer(pickMarker);
-// ... existing code ...
-    function setMapStyle(style) {
-      mapStyle = style === "NIGHT" ? "NIGHT" : "STREETS";
-      if (!map) return;
-      const mapEl = document.getElementById("map");
-      if (tileLayerRef) {
-        map.removeLayer(tileLayerRef);
-        tileLayerRef = null;
-      }
+        pickMarker = L.circleMarker([lat, lng], {
+          radius: 8,
+          color: "#ffffff",
+          weight: 2,
+          fillColor: "#c2410c",
+          fillOpacity: 1
+        }).addTo(map);
+        exitMapPickMode();
+        openModal("modalCreate");
+        showToast("Bonfire pin placed!", "success");
+      });
 
-      if (mapStyle === "NIGHT") {
-        mapEl.classList.remove("map-clean-streets");
-        mapEl.classList.add("map-night-mode");
-        tileLayerRef = L.tileLayer(
-          "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
-          { attribution: "&copy; OpenStreetMap contributors", maxZoom: 19 }
-        ).addTo(map);
-      } else {
-        mapEl.classList.remove("map-night-mode");
-        mapEl.classList.add("map-clean-streets");
-        // Clean, crisp full-color street map (no yellow/beige tint, 100% free)
-        tileLayerRef = L.tileLayer(
-          "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
-          { attribution: "&copy; OpenStreetMap contributors", maxZoom: 19 }
-        ).addTo(map);
-      }
-
-      document.querySelectorAll(".map-style-btn").forEach((btn) => {
-        const active = btn.getAttribute("data-map-style") === mapStyle;
-        btn.className = active
-          ? "map-style-btn rounded-lg bg-ember px-2.5 py-1 text-[11px] font-semibold text-white transition"
-          : "map-style-btn rounded-lg px-2.5 py-1 text-[11px] font-medium text-muted hover:text-ink transition";
+      window.addEventListener("resize", () => {
+        if (map) map.invalidateSize();
       });
     }
-// ... existing code ...
+
+    function enterMapPickMode() {
+      isPickingOnMap = true;
+      closeModal("modalCreate");
+      if (window.innerWidth < 1024) setMobileTab("map");
+      const banner = document.getElementById("mapPickBanner");
+      banner.classList.remove("hidden");
+      banner.classList.add("flex");
+      if (map) {
+        map.getContainer().style.cursor = "crosshair";
+        setTimeout(() => map.invalidateSize(), 120);
+      }
+    }
+
+    function exitMapPickMode() {
+      isPickingOnMap = false;
+      const banner = document.getElementById("mapPickBanner");
+      if (banner) {
+        banner.classList.add("hidden");
+        banner.classList.remove("flex");
+      }
+      if (map) {
+        map.getContainer().style.cursor = "";
+      }
+    }
+
+    function locateUser(silent = false, fillCreateCoords = false) {
+      if (!navigator.geolocation) {
+        if (!silent) showToast("Your browser does not support GPS location.", "error");
+        return;
+      }
+      document.getElementById("locateBtnText").textContent = "Locating...";
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          userCoords = { lat: pos.coords.latitude, lng: pos.coords.longitude };
+          document.getElementById("locateBtnText").textContent = "GPS active";
+          document.getElementById("gpsStatusLabel").textContent = "Live GPS active";
           if (fillCreateCoords) {
             document.getElementById("cLat").value = userCoords.lat.toFixed(5);
             document.getElementById("cLng").value = userCoords.lng.toFixed(5);
-            const locStatus = document.getElementById("createLocationStatus");
-            if (locStatus) {
-              locStatus.innerHTML = `<span class="font-semibold text-emerald-700">✓ Using your current live GPS location</span>`;
-            }
-            showToast("Your GPS location is set!", "success");
+            showToast("GPS coordinates filled in!", "success");
           }
-// ... existing code ...
-    function updateHostRequestBadge() {
-      const badge = document.getElementById("hostReqBadge");
-      if (!badge) return;
-      const now = nowSec();
-      const myActive = spots.filter((s) => isUserHostOfSpot(s) && s.status !== "ENDED" && Number(s.expiresAt) > now);
-      const totalPending = myActive.reduce((sum, s) => {
-        const list = Array.isArray(s.incomingGuests) ? s.incomingGuests : [];
-        return sum + list.filter((g) => String(g.status || "ACCEPTED").toUpperCase() === "PENDING").length;
-      }, 0);
-      if (totalPending > 0) {
-        badge.textContent = String(totalPending);
-        badge.classList.remove("hidden");
-        badge.classList.add("inline-flex");
-      } else {
-        badge.classList.add("hidden");
-        badge.classList.remove("inline-flex");
-      }
+          if (userMarker) map.removeLayer(userMarker);
+          userMarker = L.marker([userCoords.lat, userCoords.lng], {
+            icon: L.divIcon({
+              className: "",
+              html: `<div class="gps-dot"></div>`,
+              iconSize: [14, 14],
+              iconAnchor: [7, 7]
+            })
+          }).addTo(map);
+          if (!silent) map.setView([userCoords.lat, userCoords.lng], 15);
+          renderList();
+          fetchLiveAqi(userCoords.lat, userCoords.lng);
+        },
+        () => {
+          document.getElementById("locateBtnText").textContent = "Locate me";
+          if (!silent) showToast("Location permission denied. You can still browse or pick pins on the map.", "error");
+        },
+        { enableHighAccuracy: true, timeout: 10000 }
+      );
     }
-// ... existing code ...
-          if (q) {
-            const hay = `${s.title} ${s.areaLabel} ${s.vibe} ${s.fuelType} ${s.hostName || ""} ${s.hostUsername || ""} ${s.hostInstagram || ""}`.toLowerCase();
-            if (!hay.includes(q)) return false;
-          }
-// ... existing code ...
-      const isHost = isUserHostOfSpot(spot);
-      const myPin = getHostPinForSpot(spot);
-      const myReqStatus = String(ms.requestStatus || "").toUpperCase();
-      const isConnected = Boolean(isHost || ms.isConnected || myReqStatus === "ACCEPTED");
-      const myRatingsGiven = ms.myRatingsGiven || {};
-      const myUsername = String(currentUser?.username || "").trim().toLowerCase();
-      const acceptedMembers = guests.filter((g) => String(g.status || "ACCEPTED").toUpperCase() === "ACCEPTED");
-      const pendingGuests = guests.filter((g) => String(g.status || "ACCEPTED").toUpperCase() === "PENDING");
-      const hasCheckedIn = Boolean(myReqStatus === "PENDING" || myReqStatus === "ACCEPTED" || (!myReqStatus && (ms.checkedIn || localAct.checkedIn)));
-      const hasVerified = Boolean(ms.verified || localAct.verified);
-      const hasFlagged = Boolean(ms.flagged || localAct.flagged);
-      const hasPinged = Boolean(ms.pinged || localAct.pinged);
-      const realCount = Number(spot.confirmations || 0);
-      const fakeCount = Number(spot.fakeFlags || 0);
-      const isCommunityVerified = Boolean(spot.verified && realCount >= 2);
-      const voteAttemptsLeft = isHost || hasVerified || hasFlagged ? 0 : 1;
 
-      // Build Bonfire Circle list (Host + Accepted Members) for star reviews when connected
-      const circleMembers = [];
-      if (spot.hostUsername || spot.hostName) {
-        circleMembers.push({
-          name: spot.hostName || "Community Host",
-          username: String(spot.hostUsername || "").toLowerCase(),
-          role: "Host",
-          ratingAvg: Number(spot.hostRatingAvg || 0),
-          ratingCount: Number(spot.hostRatingCount || 0)
+    /* =====================================================================
+       RENDERING
+       ===================================================================== */
+    function renderImpact() {
+      const f = Number(impact.firesAvoided || 0);
+      const w = Number(impact.woodSavedKg || 0);
+      const c = Number(impact.co2SavedKg || 0);
+      document.getElementById("impFires").textContent = f;
+      document.getElementById("impWood").textContent = `${w} kg`;
+      document.getElementById("impCo2").textContent = `${c} kg`;
+      document.getElementById("mobImpFires").textContent = f;
+      document.getElementById("mobImpWood").textContent = `${w} kg`;
+      document.getElementById("mobImpCo2").textContent = `${c} kg`;
+    }
+
+    function getFilteredSpots() {
+      const now = nowSec();
+      const origin = userCoords || DEFAULT_CENTER;
+      return spots
+        .filter((s) => {
+          if (s.status === "ENDED" || Number(s.expiresAt) <= now) return false;
+          if (activeFilter === "OPEN") return s.status !== "FULL" && Number(s.currentCount) < Number(s.maxCapacity);
+          if (activeFilter === "CHRISTMAS") return s.vibe === "Christmas Hangout";
+          if (activeFilter === "CLEAN") return Boolean(s.cleanBurn);
+          return true;
+        })
+        .sort((a, b) => {
+          const da = haversineMeters(origin.lat, origin.lng, Number(a.lat), Number(a.lng));
+          const db = haversineMeters(origin.lat, origin.lng, Number(b.lat), Number(b.lng));
+          return da - db;
         });
-      }
-      acceptedMembers.forEach((g) => {
-        circleMembers.push({
-          name: g.name || "Member",
-          username: String(g.username || "").toLowerCase(),
-          role: "Joined",
-          ratingAvg: Number(g.ratingAvg || 0),
-          ratingCount: Number(g.ratingCount || 0),
-          eta: g.eta,
-          bringing: g.bringing,
-          phone: isHost ? g.phone : "",
-          instagram: isHost ? g.instagram : ""
+    }
+
+    function renderMapMarkers() {
+      if (!markersLayer) return;
+      markersLayer.clearLayers();
+      const visible = getFilteredSpots();
+      visible.forEach((spot) => {
+        const isFull = spot.status === "FULL" || Number(spot.currentCount) >= Number(spot.maxCapacity);
+        const cls = isFull ? "full" : spot.status === "ENDING_SOON" ? "ending" : "active";
+        const sel = spot.id === selectedSpotId ? "selected" : "";
+        const marker = L.marker([Number(spot.lat), Number(spot.lng)], {
+          icon: L.divIcon({
+            className: "",
+            html: `<div class="flame-marker ${cls} ${sel}">${Number(spot.currentCount)}/${Number(spot.maxCapacity)}</div>`,
+            iconSize: [48, 28],
+            iconAnchor: [24, 14]
+          })
         });
+        marker.on("click", () => selectSpot(spot.id, false));
+        marker.addTo(markersLayer);
       });
+    }
+
+    function renderList() {
+      const container = document.getElementById("spotListContainer");
+      const list = getFilteredSpots();
+      document.getElementById("spotCountLabel").textContent = `${list.length} ${list.length === 1 ? "spot" : "spots"}`;
+
+      if (!list.length) {
+        container.innerHTML = `
+          <div class="p-6 text-center space-y-3">
+            <div class="text-sm font-semibold text-ink">No matching bonfires right now</div>
+            <p class="text-xs text-subtle">Try clearing filters or be the first to start a warm clean-burn fire nearby.</p>
+            <div class="flex justify-center gap-2">
+              <button type="button" id="btnResetFilters" class="rounded-lg border border-line px-3 py-1.5 text-xs font-medium text-ink hover:bg-canvas">Show all</button>
+              <button type="button" id="btnEmptyCreate" class="rounded-lg bg-ember px-3 py-1.5 text-xs font-semibold text-white hover:bg-ember-hover">+ List a Spot</button>
+            </div>
+          </div>`;
+        document.getElementById("btnResetFilters")?.addEventListener("click", () => {
+          activeFilter = "ALL";
+          updateFilterChips();
+          renderList();
+          renderMapMarkers();
+        });
+        document.getElementById("btnEmptyCreate")?.addEventListener("click", () => openCreateModal());
+        return;
+      }
+
+      container.innerHTML = list
+        .map((spot) => {
+          const isFull = spot.status === "FULL" || Number(spot.currentCount) >= Number(spot.maxCapacity);
+          const pct = Math.min(100, Math.round((Number(spot.currentCount) / Math.max(1, Number(spot.maxCapacity))) * 100));
+          const statusDot = isFull ? "bg-slate-400" : spot.status === "ENDING_SOON" ? "bg-amber-500" : "bg-ember";
+          const statusText = isFull ? "Full" : spot.status === "ENDING_SOON" ? "Ending soon" : "Active";
+          const selectedCls = spot.id === selectedSpotId ? "bg-ember-soft/60" : "bg-surface hover:bg-canvas";
+
+          return `
+            <button type="button" data-spot-id="${escapeHtml(spot.id)}" class="w-full text-left p-3.5 space-y-2 transition ${selectedCls}">
+              <div class="flex items-start justify-between gap-2">
+                <div class="min-w-0">
+                  <div class="text-sm font-semibold text-ink truncate">${escapeHtml(spot.title)}</div>
+                  <div class="text-[11px] text-subtle mt-0.5">${escapeHtml(spot.areaLabel)} · ${escapeHtml(formatDistance(spot.lat, spot.lng))}</div>
+                </div>
+                <span class="inline-flex items-center gap-1 text-[11px] font-medium shrink-0 text-muted">
+                  <span class="h-1.5 w-1.5 rounded-full ${statusDot}"></span>${statusText}
+                </span>
+              </div>
+
+              <div class="flex items-center justify-between gap-2 text-[11px]">
+                <div class="flex items-center gap-1.5 flex-wrap">
+                  <span class="rounded border border-line bg-canvas px-1.5 py-0.5 text-muted">${escapeHtml(spot.accessTier)}</span>
+                  ${spot.verified ? `<span class="rounded border border-emerald-200 bg-emerald-50 px-1.5 py-0.5 font-medium text-emerald-700">Verified</span>` : ""}
+                  ${spot.cleanBurn ? `<span class="rounded border border-sky-200 bg-sky-50 px-1.5 py-0.5 text-sky-700">Clean burn</span>` : ""}
+                </div>
+                <span class="text-subtle tabular-nums shrink-0">${escapeHtml(formatTimeLeft(spot.expiresAt))}</span>
+              </div>
+
+              <div class="space-y-1">
+                <div class="flex items-center justify-between text-[11px] text-muted">
+                  <span>${escapeHtml(spot.vibe)}${spot.hostInstagram ? ` · @${escapeHtml(spot.hostInstagram)}` : ""}</span>
+                  <span class="font-semibold text-ink tabular-nums">${Number(spot.currentCount)} / ${Number(spot.maxCapacity)}</span>
+                </div>
+                <div class="h-1.5 w-full rounded-full bg-gray-100 overflow-hidden">
+                  <div class="h-full rounded-full ${isFull ? "bg-slate-400" : "bg-ember"}" style="width:${pct}%"></div>
+                </div>
+              </div>
+            </button>`;
+        })
+        .join("");
+
+      container.querySelectorAll("[data-spot-id]").forEach((btn) => {
+        btn.addEventListener("click", () => selectSpot(btn.getAttribute("data-spot-id"), true));
+      });
+    }
+
+    function selectSpot(id, panMap = true) {
+      selectedSpotId = id;
+      pendingFlagConfirmId = null;
+      const spot = spots.find((s) => s.id === id);
+      if (spot && panMap && map) {
+        map.setView([Number(spot.lat), Number(spot.lng)], 16, { animate: true });
+      }
+      renderList();
+      renderMapMarkers();
+      renderSidebarMode();
+      if (window.innerWidth < 1024) setMobileTab("list");
+    }
+
+    function renderSidebarMode() {
+      const listView = document.getElementById("sidebarListView");
+      const detailView = document.getElementById("sidebarDetailView");
+      const now = nowSec();
+      const spot = spots.find(
+        (s) => s.id === selectedSpotId && s.status !== "ENDED" && Number(s.expiresAt) > now
+      );
+
+      if (!spot) {
+        selectedSpotId = null;
+        listView.classList.remove("hidden");
+        listView.classList.add("flex");
+        detailView.classList.add("hidden");
+        detailView.classList.remove("flex");
+        return;
+      }
+
+      listView.classList.add("hidden");
+      listView.classList.remove("flex");
+      detailView.classList.remove("hidden");
+      detailView.classList.add("flex");
+
+      const isFull = spot.status === "FULL" || Number(spot.currentCount) >= Number(spot.maxCapacity);
+      const pct = Math.min(100, Math.round((Number(spot.currentCount) / Math.max(1, Number(spot.maxCapacity))) * 100));
+      const gmapsUrl = `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(spot.lat)},${encodeURIComponent(spot.lng)}`;
+      const guests = Array.isArray(spot.incomingGuests) ? spot.incomingGuests : [];
+      const wishes = Array.isArray(spot.wishList) ? spot.wishList : [];
+      const isConfirmingFlag = pendingFlagConfirmId === spot.id;
 
       detailView.innerHTML = `
-<!-- ... existing code ... -->
-          <!-- Host Card (Username + Star Rating + Socials) -->
+        <div class="p-4 space-y-4">
+          <!-- Back Button -->
+          <button id="btnBackToList" type="button" class="inline-flex items-center gap-1 text-xs font-medium text-muted hover:text-ink">
+            ← Back to all spots
+          </button>
+
+          <!-- Header -->
+          <div class="space-y-1.5">
+            <div class="flex items-center gap-1.5 flex-wrap text-[11px]">
+              <span class="rounded-full px-2 py-0.5 font-semibold ${isFull ? "bg-slate-100 text-slate-600" : spot.status === "ENDING_SOON" ? "bg-amber-50 text-amber-700" : "bg-ember-soft text-ember"}">
+                ${isFull ? "Full" : spot.status === "ENDING_SOON" ? "Ending soon" : "Active"}
+              </span>
+              ${spot.verified ? `<span class="rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 font-medium text-emerald-700">Verified (${Number(spot.confirmations || 0)})</span>` : ""}
+              ${spot.cleanBurn ? `<span class="rounded-full border border-sky-200 bg-sky-50 px-2 py-0.5 text-sky-700">${escapeHtml(spot.fuelType)}</span>` : `<span class="rounded-full border border-line bg-canvas px-2 py-0.5 text-muted">${escapeHtml(spot.fuelType)}</span>`}
+            </div>
+            <h2 class="text-lg font-bold text-ink leading-snug">${escapeHtml(spot.title)}</h2>
+            <p class="text-xs text-subtle">${escapeHtml(spot.areaLabel)} · ${escapeHtml(formatDistance(spot.lat, spot.lng))} · ${escapeHtml(spot.vibe)}</p>
+          </div>
+
+          <!-- Capacity & Timer -->
+          <div class="rounded-xl border border-line bg-canvas p-3 space-y-2">
+            <div class="flex items-center justify-between text-xs">
+              <span class="font-medium text-ink tabular-nums">${Number(spot.currentCount)} / ${Number(spot.maxCapacity)} people</span>
+              <span id="detailTimeLeft" class="text-subtle tabular-nums">${escapeHtml(formatTimeLeft(spot.expiresAt))}</span>
+            </div>
+            <div class="h-2 w-full rounded-full bg-white overflow-hidden border border-line">
+              <div class="h-full rounded-full ${isFull ? "bg-slate-400" : "bg-ember"}" style="width:${pct}%"></div>
+            </div>
+            <div class="flex items-center justify-between text-[11px] text-subtle">
+              <span>Host status: <strong class="text-ink">${escapeHtml(spot.hostReply || "Active")}</strong></span>
+              <span>Updated ${escapeHtml(formatAgo(spot.lastConfirmedAt))}</span>
+            </div>
+          </div>
+
+          <!-- Host Social Card (Instagram mandatory / Snapchat optional) -->
           ${
-            spot.hostUsername || spot.hostInstagram || spot.hostName
-              ? `<div class="rounded-2xl border border-line bg-surface p-3 space-y-2">
-                   <div class="flex items-center justify-between gap-2">
-                     <span class="text-[10px] font-bold text-subtle uppercase tracking-wider">Hosted by</span>
-                     <span class="inline-flex items-center rounded-lg border border-amber-200 bg-amber-50 px-2 py-0.5 text-[10px] font-bold text-amber-800">${formatRatingBadge(spot.hostRatingAvg, spot.hostRatingCount)}</span>
-                   </div>
+            spot.hostInstagram || spot.hostName
+              ? `<div class="rounded-xl border border-line bg-surface p-3 space-y-2">
+                   <div class="text-[11px] font-semibold text-subtle uppercase tracking-wide">Hosted by</div>
                    <div class="flex items-center justify-between gap-2 flex-wrap">
-                     <div>
-                       <div class="text-sm font-semibold text-ink">${escapeHtml(spot.hostName || "Community Host")}</div>
-                       ${spot.hostUsername ? `<div class="text-[11px] font-medium text-subtle">@${escapeHtml(spot.hostUsername)}</div>` : ""}
-                     </div>
+                     <span class="text-sm font-semibold text-ink">${escapeHtml(spot.hostName || "Community Host")}</span>
                      <div class="flex items-center gap-1.5 flex-wrap">
-                       ${spot.hostInstagram ? `<a href="${igUrl(spot.hostInstagram)}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 rounded-xl bg-pink-50 border border-pink-200 px-2.5 py-1 text-[11px] font-semibold text-pink-700 hover:brightness-95 transition">IG @${escapeHtml(spot.hostInstagram)}</a>` : ""}
-                       ${spot.hostSnapchat ? `<a href="${snapUrl(spot.hostSnapchat)}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 rounded-xl bg-yellow-50 border border-yellow-300 px-2.5 py-1 text-[11px] font-semibold text-yellow-800 hover:brightness-95 transition">Snap @${escapeHtml(spot.hostSnapchat)}</a>` : ""}
+                       ${spot.hostInstagram ? `<a href="${igUrl(spot.hostInstagram)}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 rounded-lg bg-pink-50 border border-pink-200 px-2.5 py-1 text-[11px] font-semibold text-pink-700 hover:bg-pink-100">IG @${escapeHtml(spot.hostInstagram)}</a>` : ""}
+                       ${spot.hostSnapchat ? `<a href="${snapUrl(spot.hostSnapchat)}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 rounded-lg bg-yellow-50 border border-yellow-300 px-2.5 py-1 text-[11px] font-semibold text-yellow-800 hover:bg-yellow-100">Snap @${escapeHtml(spot.hostSnapchat)}</a>` : ""}
                      </div>
                    </div>
                  </div>`
               : ""
           }
-<!-- ... existing code ... -->
-          <!-- Primary Action (Inline Host Controls for Owner, OR Guest Request Status / I'm Coming) + Google Maps Directions -->
+
+          <!-- Live Photo Card -->
+          ${
+            spot.photoUrl
+              ? `<div class="overflow-hidden rounded-xl border border-line bg-canvas">
+                   <img src="${escapeHtml(spot.photoUrl)}" alt="Live fire photo" class="h-40 w-full object-cover" onerror="this.parentElement.classList.add('hidden')" />
+                   <div class="px-3 py-1.5 text-[11px] text-subtle">Live snapshot · ${escapeHtml(formatAgo(spot.photoTimestamp || spot.lastConfirmedAt))}</div>
+                 </div>`
+              : ""
+          }
+
+          <!-- Host Note -->
+          ${
+            spot.hostNote
+              ? `<div class="rounded-xl border border-line bg-surface p-3 text-xs text-muted leading-relaxed">${escapeHtml(spot.hostNote)}</div>`
+              : ""
+          }
+
+          <!-- Primary Action + Google Maps Directions -->
           <div class="space-y-2">
             ${
-              isHost
-                ? `<div class="rounded-2xl border border-amber-300 bg-amber-50/70 p-3.5 space-y-2.5">
-                     <div class="flex items-center justify-between gap-2 flex-wrap">
-                       <div>
-                         <div class="text-xs font-bold text-ink">👑 Your Host Controls</div>
-                         <div class="text-[11px] text-muted">Pending requests: <strong>${pendingGuests.length}</strong> · Pings: <strong>${Number(spot.stillBurningPings || 0)}</strong></div>
-                       </div>
-                       ${
-                         myPin
-                           ? `<button id="btnCopyInlinePin" type="button" class="inline-flex items-center gap-1.5 rounded-lg border border-amber-300 bg-surface px-2.5 py-1 text-[11px] font-bold text-ink tabular-nums hover:bg-canvas" title="Copy your 4-digit Host PIN">PIN: ${escapeHtml(myPin)} 📋</button>`
-                           : ""
-                       }
-                     </div>
-                     ${
-                       pendingGuests.length
-                         ? `<button id="btnOpenPendingFromDetail" type="button" class="btn-ember-glow w-full rounded-xl py-2 text-xs font-semibold text-white">📥 Review ${pendingGuests.length} Pending Request${pendingGuests.length > 1 ? "s" : ""} in Host Panel</button>`
-                         : ""
-                     }
-                     <div class="grid grid-cols-2 gap-1.5">
-                       <button type="button" data-inline-hact="confirm_1hr" class="rounded-xl border border-line bg-surface py-2 text-[11px] font-semibold text-ink hover:bg-canvas disabled:opacity-60">Yes, 1+ hr left</button>
-                       <button type="button" data-inline-hact="ending_20m" class="rounded-xl border border-amber-300 bg-amber-50 py-2 text-[11px] font-semibold text-amber-800 hover:brightness-95 disabled:opacity-60">Ending in 20m</button>
-                       <button type="button" data-inline-hact="extend_30m" class="rounded-xl border border-line bg-surface py-2 text-[11px] font-semibold text-ink hover:bg-canvas disabled:opacity-60">+30 mins</button>
-                       <button type="button" data-inline-hact="toggle_full" class="rounded-xl border border-line bg-surface py-2 text-[11px] font-semibold text-ink hover:bg-canvas disabled:opacity-60">${isFull ? "Reopen spot" : "Mark Full"}</button>
-                     </div>
-                     <button type="button" data-inline-hact="end_fire" class="w-full rounded-xl bg-red-600 py-2.5 text-xs font-semibold text-white hover:bg-red-700 disabled:opacity-60 transition">
-                       End fire now
-                     </button>
-                   </div>`
-                : myReqStatus === "ACCEPTED"
-                ? `<button type="button" disabled class="w-full rounded-xl border border-emerald-300 bg-emerald-50 py-3 text-sm font-semibold text-emerald-700 cursor-default">✓ Joined Bonfire Circle (Accepted by Host)</button>`
-                : myReqStatus === "PENDING" || hasCheckedIn
-                ? `<button type="button" disabled class="w-full rounded-xl border border-amber-300 bg-amber-50 py-3 text-xs font-semibold text-amber-800 cursor-default">⏳ Request Sent — Waiting for host to accept</button>`
-                : myReqStatus === "DECLINED"
-                ? `<button type="button" disabled class="w-full rounded-xl border border-red-200 bg-red-50 py-3 text-xs font-semibold text-red-700 cursor-not-allowed">Request was declined by the host</button>`
-                : hasFlagged
-                ? `<button type="button" disabled class="w-full rounded-xl border border-line bg-canvas py-3 text-xs font-semibold text-subtle cursor-not-allowed">Check-in disabled (You flagged no fire here)</button>`
-                : isFull
-                ? `<button id="btnJumpNearest" type="button" class="w-full rounded-xl bg-ink py-3 text-sm font-semibold text-surface hover:opacity-90 transition active:scale-[0.98]">Full — Jump to nearest open fire →</button>`
-                : `<button id="btnOpenCheckin" type="button" class="btn-ember-glow w-full rounded-xl py-3 text-sm font-semibold text-white">🔥 I'm Coming (Send Join Request)</button>`
+              isFull
+                ? `<button id="btnJumpNearest" type="button" class="w-full rounded-xl bg-ink py-2.5 text-sm font-semibold text-white hover:bg-gray-800 transition">Full — Jump to nearest open fire</button>`
+                : `<button id="btnOpenCheckin" type="button" class="w-full rounded-xl bg-ember py-2.5 text-sm font-semibold text-white hover:bg-ember-hover transition shadow-sm">I'm Coming (Reserve Spot)</button>`
             }
-<!-- ... existing code ... -->
-          <!-- Bonfire Circle & Star Rating Panel (Connected Members Only; Phone & IG strictly Host-Only) -->
+            <a
+              href="${gmapsUrl}"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="flex w-full items-center justify-center gap-2 rounded-xl border border-line bg-surface py-2.5 text-xs font-semibold text-ink hover:bg-canvas transition"
+            >
+              <svg class="h-4 w-4 text-emerald-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 21s-6-5.3-6-10a6 6 0 1 1 12 0c0 4.7-6 10-6 10z"/><circle cx="12" cy="11" r="2.2"/></svg>
+              Get Directions in Google Maps
+            </a>
+          </div>
+
+          <!-- Wish List -->
+          ${
+            wishes.length
+              ? `<div class="space-y-1.5">
+                   <div class="text-xs font-semibold text-ink">Wish list</div>
+                   <div class="flex flex-wrap gap-1.5">
+                     ${wishes.map((w) => `<span class="rounded-lg border border-line bg-canvas px-2.5 py-1 text-[11px] font-medium text-muted">${escapeHtml(w)}</span>`).join("")}
+                   </div>
+                 </div>`
+              : ""
+          }
+
+          <!-- Incoming Guests (shows Instagram & optional Snapchat) -->
           <div class="space-y-2">
-            <div class="flex items-center justify-between gap-2">
-              <div class="text-xs font-semibold text-ink">⭐ Bonfire Circle (${circleMembers.length})</div>
-              ${
-                isConnected
-                  ? `<span class="rounded-full bg-amber-50 border border-amber-200 px-2 py-0.5 text-[10px] font-semibold text-amber-800">Tap stars to rate @username</span>`
-                  : `<span class="rounded-full border border-line bg-canvas px-2 py-0.5 text-[10px] text-subtle">Join to rate members</span>`
-              }
-            </div>
+            <div class="text-xs font-semibold text-ink">On the way (${guests.length})</div>
             ${
-              circleMembers.length
-                ? `<div class="space-y-2">
-                     ${circleMembers.map((m) => {
-                       const isMe = myUsername && m.username && m.username === myUsername;
-                       const canRate = isConnected && !isMe && Boolean(m.username);
-                       const givenStars = Number(myRatingsGiven[m.username] || 0);
-                       return `
-                         <div class="rounded-xl border border-line bg-canvas/80 px-3 py-2.5 text-xs space-y-1.5">
-                           <div class="flex items-start justify-between gap-2">
-                             <div class="min-w-0">
-                               <div class="flex items-center gap-1.5 flex-wrap">
-                                 <span class="font-bold text-ink truncate">${escapeHtml(m.name)}</span>
-                                 <span class="rounded-md px-1.5 py-0.5 text-[10px] font-semibold ${m.role === "Host" ? "bg-amber-50 border border-amber-200 text-amber-800" : "bg-emerald-50 border border-emerald-200 text-emerald-700"}">${escapeHtml(m.role)}</span>
-                                 ${isMe ? `<span class="text-[10px] font-semibold text-ember">(You)</span>` : ""}
-                               </div>
-                               <div class="text-[11px] text-subtle mt-0.5">
-                                 ${m.username ? `<span class="font-semibold text-ink">@${escapeHtml(m.username)}</span>` : "Community member"}
-                                 ${m.eta ? ` · ${escapeHtml(m.eta)} · ${escapeHtml(m.bringing)}` : ""}
-                               </div>
-                             </div>
-                             <span class="shrink-0 rounded-lg border border-amber-200 bg-amber-50 px-2 py-0.5 text-[10px] font-bold text-amber-800">${formatRatingBadge(m.ratingAvg, m.ratingCount)}</span>
-                           </div>
-                           ${
-                             isHost && (m.phone || m.instagram)
-                               ? `<div class="flex items-center gap-1.5 flex-wrap text-[11px]">
-                                    ${m.phone ? `<a href="tel:${encodeURIComponent(m.phone)}" class="inline-flex items-center gap-1 rounded-lg bg-emerald-50 border border-emerald-200 px-2 py-0.5 font-semibold text-emerald-700 hover:brightness-95">📞 ${escapeHtml(m.phone)}</a>` : ""}
-                                    ${m.instagram ? `<a href="${igUrl(m.instagram)}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 rounded-lg bg-pink-50 border border-pink-200 px-2 py-0.5 font-semibold text-pink-700 hover:brightness-95">IG @${escapeHtml(m.instagram)}</a>` : ""}
-                                  </div>`
-                               : ""
-                           }
-                           ${
-                             canRate
-                               ? `<div class="flex items-center justify-between gap-2 border-t border-line/70 pt-1.5">
-                                    <span class="text-[10px] font-medium text-subtle">${givenStars ? `Your rating: ★ ${givenStars}/5` : `Rate @${escapeHtml(m.username)}:`}</span>
-                                    ${renderStarRaterHtml(spot.id, m.username, givenStars)}
-                                  </div>`
-                               : ""
-                           }
-                         </div>`;
-                     }).join("")}
+              guests.length
+                ? `<div class="space-y-1.5">
+                     ${guests.slice().reverse().map((g) => `
+                       <div class="rounded-xl border border-line bg-canvas/70 px-3 py-2 text-xs space-y-1">
+                         <div class="flex items-center justify-between gap-2">
+                           <span class="font-semibold text-ink">${escapeHtml(g.name)}</span>
+                           <span class="text-[11px] text-subtle">${escapeHtml(g.eta)} · ${escapeHtml(g.bringing)}</span>
+                         </div>
+                         ${
+                           g.instagram || g.snapchat
+                             ? `<div class="flex items-center gap-2 flex-wrap text-[11px]">
+                                  ${g.instagram ? `<a href="${igUrl(g.instagram)}" target="_blank" rel="noopener noreferrer" class="font-medium text-pink-700 hover:underline">IG @${escapeHtml(g.instagram)}</a>` : ""}
+                                  ${g.snapchat ? `<a href="${snapUrl(g.snapchat)}" target="_blank" rel="noopener noreferrer" class="font-medium text-yellow-800 hover:underline">Snap @${escapeHtml(g.snapchat)}</a>` : ""}
+                                </div>`
+                             : ""
+                         }
+                       </div>`).join("")}
                    </div>`
-                : `<p class="text-xs text-subtle">No accepted members yet. Tap <strong>I'm Coming</strong> to request joining!</p>`
+                : `<p class="text-xs text-subtle">No one checked in yet. Tap <strong>I'm Coming</strong> to be the first!</p>`
             }
           </div>
-<!-- ... existing code ... -->
-      document.getElementById("btnCopyInlinePin")?.addEventListener("click", () => {
-        copyTextToClipboard(myPin, `Host PIN ${myPin} copied!`);
+
+          <!-- Community Trust Actions -->
+          <div class="border-t border-line pt-3 space-y-2">
+            <div class="text-xs font-semibold text-ink">Community check</div>
+            <div class="grid grid-cols-2 gap-2">
+              <button id="btnStillBurning" type="button" class="rounded-xl border border-line bg-surface py-2 text-xs font-medium text-ink hover:bg-canvas disabled:opacity-60 transition">Still burning? (${Number(spot.stillBurningPings || 0)})</button>
+              <button id="btnVerifyReal" type="button" class="rounded-xl border border-emerald-200 bg-emerald-50 py-2 text-xs font-medium text-emerald-700 hover:bg-emerald-100 disabled:opacity-60 transition">I'm here — real</button>
+            </div>
+            <button id="btnNoFireHere" type="button" class="w-full rounded-xl border ${isConfirmingFlag ? "border-red-400 bg-red-100 text-red-800 font-semibold" : "border-red-200 bg-red-50 text-red-700 font-medium"} py-2 text-xs hover:bg-red-100 disabled:opacity-60 transition">
+              ${isConfirmingFlag ? "Tap again to confirm: No fire here" : `No fire here (${Number(spot.fakeFlags || 0)}/2 flags)`}
+            </button>
+          </div>
+        </div>`;
+
+      // Bind detail buttons
+      document.getElementById("btnBackToList").addEventListener("click", () => {
+        selectedSpotId = null;
+        pendingFlagConfirmId = null;
+        renderList();
+        renderMapMarkers();
+        renderSidebarMode();
       });
 
-      document.getElementById("btnOpenPendingFromDetail")?.addEventListener("click", () => {
-        unlockedHostSpotId = spot.id;
-        unlockedHostPin = myPin;
-        renderHostPanelBody();
-        openModal("modalHost");
-      });
+      document.getElementById("btnOpenCheckin")?.addEventListener("click", () => openCheckinModal(spot));
 
-      bindStarRatingButtons(detailView);
-
-      detailView.querySelectorAll("[data-inline-hact]").forEach((btn) => {
-<!-- ... existing code ... -->
-    async function executeHostAction(spot, action, pin, btn, allBtns, extraPayload = {}) {
-      const orig = btn.textContent;
-      allBtns.forEach((b) => (b.disabled = true));
-      btn.textContent = action === "end_fire" ? "Ending fire..." : action === "accept_guest" ? "Accepting..." : action === "decline_guest" ? "Declining..." : "Saving...";
-      try {
-        await apiFetch(
-          `/spots/${encodeURIComponent(spot.id)}/host-action`,
-          { method: "POST", body: JSON.stringify({ pin: pin || "", action, ...extraPayload }) },
-          "Could not update bonfire."
-        );
-        if (action === "end_fire") {
-          if (pin) forgetSessionPin(pin);
-          forgetOwnedSpot(spot.id);
-          if (selectedSpotId === spot.id) selectedSpotId = null;
-          if (unlockedHostSpotId === spot.id) {
-            unlockedHostSpotId = null;
-            unlockedHostPin = null;
-            unlockedHostSpotData = null;
-            document.getElementById("hostPinInput").value = "";
-          }
-          closeModal("modalHost");
-          showToast("Fire ended and removed from the map.", "success");
-        } else if (action === "accept_guest") {
-          playUiTone("celebrate");
-          launchEmberBurst(window.innerWidth / 2, window.innerHeight * 0.5, 28);
-          showToast("Member accepted into your bonfire circle! 🔥", "success");
-        } else if (action === "decline_guest") {
-          playUiTone("click");
-          showToast("Join request declined.");
-        } else {
-          playUiTone("success");
-          showToast("Bonfire updated!", "success");
+      document.getElementById("btnJumpNearest")?.addEventListener("click", () => {
+        const origin = userCoords || { lat: Number(spot.lat), lng: Number(spot.lng) };
+        const openOnes = spots
+          .filter((s) => s.id !== spot.id && s.status !== "FULL" && s.status !== "ENDED" && Number(s.currentCount) < Number(s.maxCapacity) && Number(s.expiresAt) > nowSec())
+          .sort((a, b) =>
+            haversineMeters(origin.lat, origin.lng, Number(a.lat), Number(a.lng)) -
+            haversineMeters(origin.lat, origin.lng, Number(b.lat), Number(b.lng))
+          );
+        if (!openOnes.length) {
+          showToast("No other open fires nearby right now.");
+          return;
         }
-        await syncData();
-        renderHostPanelBody();
-      } catch (err) {
-        allBtns.forEach((b) => (b.disabled = false));
-        btn.textContent = orig;
-        showToast(err.message, "error");
-      }
+        selectSpot(openOnes[0].id, true);
+        showToast(`Switched to ${openOnes[0].title}`, "success");
+      });
+
+      document.getElementById("btnStillBurning").addEventListener("click", async (ev) => {
+        const btn = ev.currentTarget;
+        btn.disabled = true;
+        btn.textContent = "Sending ping...";
+        try {
+          await apiFetch(`/spots/${encodeURIComponent(spot.id)}/ping`, { method: "POST", body: JSON.stringify({ deviceId: getDeviceId() }) }, "Could not send ping.");
+          showToast("Ping sent to host.", "success");
+          await syncData();
+        } catch (err) {
+          showToast(err.message, "error");
+          renderSidebarMode();
+        }
+      });
+
+      document.getElementById("btnVerifyReal").addEventListener("click", async (ev) => {
+        const btn = ev.currentTarget;
+        btn.disabled = true;
+        btn.textContent = "Verifying...";
+        try {
+          await apiFetch(`/spots/${encodeURIComponent(spot.id)}/verify`, { method: "POST", body: JSON.stringify({ deviceId: getDeviceId() }) }, "Could not verify spot.");
+          showToast("Thanks! Marked as community verified.", "success");
+          await syncData();
+        } catch (err) {
+          showToast(err.message, "error");
+          renderSidebarMode();
+        }
+      });
+
+      document.getElementById("btnNoFireHere").addEventListener("click", async (ev) => {
+        if (pendingFlagConfirmId !== spot.id) {
+          pendingFlagConfirmId = spot.id;
+          renderSidebarMode();
+          return;
+        }
+        const btn = ev.currentTarget;
+        btn.disabled = true;
+        btn.textContent = "Reporting...";
+        pendingFlagConfirmId = null;
+        try {
+          const res = await apiFetch(`/spots/${encodeURIComponent(spot.id)}/flag`, { method: "POST", body: JSON.stringify({ deviceId: getDeviceId() }) }, "Could not report spot.");
+          if (res.removed) {
+            selectedSpotId = null;
+            showToast("Spot removed after 2 community flags.", "success");
+          } else {
+            showToast("Flagged (1/2). A second flag will remove this spot.");
+          }
+          await syncData();
+        } catch (err) {
+          showToast(err.message, "error");
+          renderSidebarMode();
+        }
+      });
     }
 
-    function bindStarRatingButtons(container) {
-      if (!container) return;
-      container.querySelectorAll(".star-rate-btn").forEach((btn) => {
+    /* =====================================================================
+       CHECK-IN, CREATE & HOST MODALS
+       ===================================================================== */
+    function openCheckinModal(spot) {
+      document.getElementById("checkinSpotId").value = spot.id;
+      document.getElementById("checkinSubtitle").textContent = `${spot.title} · ${Number(spot.currentCount)}/${Number(spot.maxCapacity)} spots`;
+      document.getElementById("checkinName").value = currentUser?.name || "";
+      document.getElementById("checkinSocialNote").textContent = currentUser?.instagram
+        ? `Sharing IG @${currentUser.instagram}${currentUser.snapchat ? ` & Snap @${currentUser.snapchat}` : ""} with the host.`
+        : "";
+
+      const submitBtn = document.getElementById("btnSubmitCheckin");
+      submitBtn.disabled = false;
+      submitBtn.textContent = "Confirm spot";
+
+      checkinEta = "10 mins";
+      document.querySelectorAll(".eta-btn").forEach((b) => {
+        const active = b.getAttribute("data-eta") === checkinEta;
+        b.className = active
+          ? "eta-btn rounded-lg border border-ink bg-ink py-2 text-[11px] font-semibold text-white"
+          : "eta-btn rounded-lg border border-line bg-surface py-2 text-[11px] font-medium text-muted";
+      });
+
+      const wishes = Array.isArray(spot.wishList) && spot.wishList.length ? spot.wishList : ["Dry Wood", "Chai / Cups"];
+      const options = [...wishes, "Just coming for warmth"];
+      checkinBringing = options[0];
+      const bringGrid = document.getElementById("bringGrid");
+      bringGrid.innerHTML = options
+        .map((opt, idx) => `<button type="button" data-bring="${escapeHtml(opt)}" class="bring-btn rounded-lg border ${idx === 0 ? "border-ember bg-ember-soft text-ember font-semibold" : "border-line bg-surface text-muted font-medium"} px-2.5 py-1.5 text-[11px]">${escapeHtml(opt)}</button>`)
+        .join("");
+
+      bringGrid.querySelectorAll(".bring-btn").forEach((b) => {
+        b.addEventListener("click", () => {
+          checkinBringing = b.getAttribute("data-bring");
+          bringGrid.querySelectorAll(".bring-btn").forEach((x) => {
+            const active = x === b;
+            x.className = active
+              ? "bring-btn rounded-lg border border-ember bg-ember-soft text-ember font-semibold px-2.5 py-1.5 text-[11px]"
+              : "bring-btn rounded-lg border border-line bg-surface text-muted font-medium px-2.5 py-1.5 text-[11px]";
+          });
+        });
+      });
+
+      openModal("modalCheckin");
+    }
+
+    function openCreateModal() {
+      if (userCoords) {
+        document.getElementById("cLat").value = userCoords.lat.toFixed(5);
+        document.getElementById("cLng").value = userCoords.lng.toFixed(5);
+      }
+      openModal("modalCreate");
+    }
+
+    async function publishSpot(payload) {
+      const res = await apiFetch("/spots", { method: "POST", body: JSON.stringify(payload) }, "Could not list spot.");
+      closeModal("modalCreate");
+      closeModal("modalMerge");
+
+      // Reset create form cleanly
+      document.getElementById("createForm").reset();
+      createDuration = 120;
+      document.querySelectorAll(".dur-btn").forEach((x) => {
+        const active = Number(x.getAttribute("data-dur")) === createDuration;
+        x.className = active
+          ? "dur-btn rounded-lg border border-ink bg-ink py-2 text-[11px] font-medium text-white"
+          : "dur-btn rounded-lg border border-line bg-surface py-2 text-[11px] font-medium text-muted";
+      });
+      createPhotoDataUrl = null;
+      document.getElementById("photoPreviewWrap").classList.add("hidden");
+      document.getElementById("photoPreviewWrap").classList.remove("flex");
+      if (pickMarker) { map.removeLayer(pickMarker); pickMarker = null; }
+      pendingCreatePayload = null;
+      mergeCandidate = null;
+
+      rememberSessionPin(res.hostPin, res.spot.title);
+      unlockedHostSpotId = res.spot.id;
+      unlockedHostPin = res.hostPin;
+      document.getElementById("createdPinDisplay").textContent = res.hostPin;
+      openModal("modalCreated");
+
+      await syncData();
+      selectSpot(res.spot.id, true);
+    }
+
+    function renderHostPanelBody() {
+      const body = document.getElementById("hostPanelBody");
+      const helper = document.getElementById("hostHelperBar");
+      const sessionPins = getSessionPins();
+
+      const quickList = sessionPins.length
+        ? `Recent: ${sessionPins.map((p) => `<button type="button" data-quick-pin="${escapeHtml(p.pin)}" class="underline font-semibold text-ink tabular-nums ml-1">${escapeHtml(p.pin)}</button>`).join("")} · `
+        : "";
+      helper.innerHTML = `${quickList}Demo PIN: <button type="button" data-quick-pin="4821" class="underline font-semibold text-ink tabular-nums">4821</button>`;
+      helper.querySelectorAll("[data-quick-pin]").forEach((b) => {
+        b.addEventListener("click", () => {
+          const quickPin = b.getAttribute("data-quick-pin");
+          document.getElementById("hostPinInput").value = quickPin;
+          unlockHostByPin(quickPin);
+        });
+      });
+
+      const spot = spots.find(
+        (s) => s.id === unlockedHostSpotId && s.status !== "ENDED" && Number(s.expiresAt) > nowSec()
+      );
+      if (!spot) {
+        body.innerHTML = `<div class="rounded-xl border border-line bg-canvas p-3 text-xs text-subtle">Unlock your bonfire above with its 4-digit Host PIN to update status or end the fire early.</div>`;
+        return;
+      }
+
+      const isFull = spot.status === "FULL";
+      body.innerHTML = `
+        <div class="rounded-xl border border-line bg-canvas p-3 space-y-1">
+          <div class="text-sm font-bold text-ink">${escapeHtml(spot.title)}</div>
+          <div class="text-xs text-muted">${Number(spot.currentCount)}/${Number(spot.maxCapacity)} people · ${escapeHtml(formatTimeLeft(spot.expiresAt))} · Status: <strong>${escapeHtml(spot.status)}</strong></div>
+          <div class="text-[11px] text-subtle">Guest "Still burning?" pings: ${Number(spot.stillBurningPings || 0)}</div>
+        </div>
+        <div class="grid grid-cols-2 gap-2">
+          <button type="button" data-hact="confirm_1hr" class="rounded-xl border border-line bg-surface py-2.5 text-xs font-semibold text-ink hover:bg-canvas disabled:opacity-60">Yes, 1+ hr left</button>
+          <button type="button" data-hact="ending_20m" class="rounded-xl border border-amber-200 bg-amber-50 py-2.5 text-xs font-semibold text-amber-800 hover:bg-amber-100 disabled:opacity-60">Ending in 20m</button>
+          <button type="button" data-hact="extend_30m" class="rounded-xl border border-line bg-surface py-2.5 text-xs font-semibold text-ink hover:bg-canvas disabled:opacity-60">+30 mins</button>
+          <button type="button" data-hact="toggle_full" class="rounded-xl border border-line bg-surface py-2.5 text-xs font-semibold text-ink hover:bg-canvas disabled:opacity-60">${isFull ? "Reopen spot" : "Mark Full"}</button>
+        </div>
+        <button type="button" data-hact="end_fire" class="w-full rounded-xl border border-red-200 bg-red-600 py-2.5 text-xs font-semibold text-white hover:bg-red-700 disabled:opacity-60 transition">
+          End fire now
+        </button>`;
+
+      body.querySelectorAll("[data-hact]").forEach((btn) => {
         btn.addEventListener("click", async () => {
-          const spotId = btn.getAttribute("data-rate-spot");
-          const targetUsername = btn.getAttribute("data-rate-user");
-          const stars = Number(btn.getAttribute("data-rate-stars"));
-          const group = btn.closest("[data-star-group]");
-          const groupBtns = group ? Array.from(group.querySelectorAll(".star-rate-btn")) : [btn];
-          groupBtns.forEach((b) => (b.disabled = true));
+          const action = btn.getAttribute("data-hact");
+          const allBtns = Array.from(body.querySelectorAll("[data-hact]"));
+          const orig = btn.textContent;
+          allBtns.forEach((b) => (b.disabled = true));
+          btn.textContent = action === "end_fire" ? "Ending fire..." : "Saving...";
           try {
-            const res = await apiFetch(
-              `/spots/${encodeURIComponent(spotId)}/rate`,
-              { method: "POST", body: JSON.stringify({ targetUsername, stars }) },
-              "Could not submit star rating."
+            await apiFetch(
+              `/spots/${encodeURIComponent(spot.id)}/host-action`,
+              { method: "POST", body: JSON.stringify({ pin: unlockedHostPin, action }) },
+              "Could not update bonfire."
             );
-            playUiTone("spark");
-            showToast(`Rated @${targetUsername} ★ ${stars}/5 (Avg: ⭐ ${Number(res.ratingAvg).toFixed(1)})`, "success");
-            await syncData();
-            if (!document.getElementById("modalHost").classList.contains("hidden")) {
-              renderHostPanelBody();
+            if (action === "end_fire") {
+              forgetSessionPin(unlockedHostPin);
+              if (selectedSpotId === spot.id) selectedSpotId = null;
+              unlockedHostSpotId = null;
+              unlockedHostPin = null;
+              document.getElementById("hostPinInput").value = "";
+              closeModal("modalHost");
+              showToast("Fire ended and removed from the map.", "success");
+            } else {
+              showToast("Bonfire updated!", "success");
             }
+            await syncData();
+            renderHostPanelBody();
           } catch (err) {
-            groupBtns.forEach((b) => (b.disabled = false));
+            allBtns.forEach((b) => (b.disabled = false));
+            btn.textContent = orig;
             showToast(err.message, "error");
           }
         });
       });
     }
-// ... existing code ...
-    function openCreateModal() {
-      const locStatus = document.getElementById("createLocationStatus");
-      if (userCoords) {
-        document.getElementById("cLat").value = userCoords.lat.toFixed(5);
-        document.getElementById("cLng").value = userCoords.lng.toFixed(5);
-        if (locStatus) {
-          locStatus.innerHTML = `<span class="font-semibold text-emerald-700">✓ Using your live GPS location</span>`;
-        }
-      } else if (locStatus) {
-        locStatus.innerHTML = `Tap <strong>Use my GPS</strong> or <strong>Pick on map</strong> to place your bonfire pin.`;
-      }
-      openModal("modalCreate");
+
+    function updateFilterChips() {
+      document.querySelectorAll(".filter-chip").forEach((c) => {
+        const active = c.getAttribute("data-filter") === activeFilter;
+        c.className = active
+          ? "filter-chip rounded-lg bg-ink px-2.5 py-1.5 text-[11px] font-semibold text-white"
+          : "filter-chip rounded-lg border border-line bg-surface px-2.5 py-1.5 text-[11px] font-medium text-muted hover:bg-canvas";
+      });
     }
-// ... existing code ...
+
+    function setMobileTab(tab) {
+      const side = document.getElementById("sidebarPanel");
+      const mapEl = document.getElementById("mapPanel");
+      const bList = document.getElementById("mobTabList");
+      const bMap = document.getElementById("mobTabMap");
+      if (tab === "map") {
+        side.classList.add("hidden");
+        mapEl.classList.remove("hidden");
+        mapEl.classList.add("flex");
+        bMap.className = "flex-1 border-b-2 border-ember py-2.5 text-xs font-semibold text-ink";
+        bList.className = "flex-1 border-b-2 border-transparent py-2.5 text-xs font-medium text-subtle";
+        if (map) setTimeout(() => map.invalidateSize(), 120);
+      } else {
+        side.classList.remove("hidden");
+        mapEl.classList.add("hidden");
+        mapEl.classList.remove("flex");
+        bList.className = "flex-1 border-b-2 border-ember py-2.5 text-xs font-semibold text-ink";
+        bMap.className = "flex-1 border-b-2 border-transparent py-2.5 text-xs font-medium text-subtle";
+      }
+    }
+
+    /* =====================================================================
+       EVENT BINDINGS
+       ===================================================================== */
+    function bindEvents() {
+      // Standard modal close buttons
+      document.querySelectorAll("[data-close-modal]").forEach((btn) => {
+        btn.addEventListener("click", () => closeModal(btn.getAttribute("data-close-modal")));
+      });
+      document.querySelectorAll(".modal-backdrop").forEach((backdrop) => {
+        backdrop.addEventListener("click", (e) => {
+          if (e.target === backdrop) closeModal(backdrop.id);
+        });
+      });
+      document.addEventListener("keydown", (e) => {
+        if (e.key === "Escape") {
+          document.querySelectorAll(".modal-backdrop.flex").forEach((m) => closeModal(m.id));
+        }
+      });
+
+      // Header buttons
+      document.getElementById("btnImpactInfo").addEventListener("click", () => {
+        document.getElementById("impactInfoBar").classList.toggle("hidden");
+      });
+      document.getElementById("btnCloseImpactInfo").addEventListener("click", () => {
+        document.getElementById("impactInfoBar").classList.add("hidden");
+      });
+      document.getElementById("btnToggleSmog").addEventListener("click", () => {
+        document.getElementById("smogBanner").classList.toggle("hidden");
+      });
+      document.getElementById("btnDismissSmog").addEventListener("click", () => {
+        document.getElementById("smogBanner").classList.add("hidden");
+      });
+      document.getElementById("btnOpenHost").addEventListener("click", () => {
+        renderHostPanelBody();
+        openModal("modalHost");
+      });
+      document.getElementById("btnOpenCreate").addEventListener("click", openCreateModal);
       document.getElementById("btnOpenProfile").addEventListener("click", () => {
         if (!currentUser) return showAuthGate("login");
         showAuthError("profileErrorBox", "");
         document.getElementById("profileEmailText").textContent = currentUser.email || "";
-        document.getElementById("profileUsernameDisplay").textContent = currentUser.username ? `@${currentUser.username}` : "No username set";
-        document.getElementById("profileRatingBadge").textContent = formatRatingBadge(currentUser.ratingAvg, currentUser.ratingCount);
         document.getElementById("pfName").value = currentUser.name || "";
-        document.getElementById("pfUsername").value = currentUser.username || "";
         document.getElementById("pfInstagram").value = currentUser.instagram || "";
         document.getElementById("pfSnapchat").value = currentUser.snapchat || "";
         openModal("modalProfile");
       });
-// ... existing code ...
+
+      // Mobile Tabs
+      document.getElementById("mobTabList").addEventListener("click", () => setMobileTab("list"));
+      document.getElementById("mobTabMap").addEventListener("click", () => setMobileTab("map"));
+
+      // Filter Chips
+      document.querySelectorAll(".filter-chip").forEach((chip) => {
+        chip.addEventListener("click", () => {
+          activeFilter = chip.getAttribute("data-filter");
+          updateFilterChips();
+          renderList();
+          renderMapMarkers();
+        });
+      });
+
+      // Map GPS & Pick mode
+      document.getElementById("btnLocateMe").addEventListener("click", () => locateUser(false));
       document.getElementById("btnUseMyGpsCreate").addEventListener("click", () => {
         if (userCoords) {
           document.getElementById("cLat").value = userCoords.lat.toFixed(5);
           document.getElementById("cLng").value = userCoords.lng.toFixed(5);
-          const locStatus = document.getElementById("createLocationStatus");
-          if (locStatus) {
-            locStatus.innerHTML = `<span class="font-semibold text-emerald-700">✓ Using your current live GPS location</span>`;
-          }
-          showToast("Your GPS location is set!", "success");
+          showToast("GPS coordinates filled in!", "success");
         } else {
           locateUser(false, true);
         }
       });
-// ... existing code ...
-      // Sign Up Submit
+      document.getElementById("btnPickOnMap").addEventListener("click", enterMapPickMode);
+      document.getElementById("btnCancelMapPick").addEventListener("click", () => {
+        exitMapPickMode();
+        openModal("modalCreate");
+      });
+
+      // Auth Gate Tabs & Show Password
+      document.getElementById("tabAuthSignup").addEventListener("click", () => switchAuthTab("signup"));
+      document.getElementById("tabAuthLogin").addEventListener("click", () => switchAuthTab("login"));
+      document.querySelectorAll("[data-toggle-pw]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const inp = document.getElementById(btn.getAttribute("data-toggle-pw"));
+          const isPw = inp.type === "password";
+          inp.type = isPw ? "text" : "password";
+          btn.textContent = isPw ? "Hide" : "Show";
+        });
+      });
+
+      // Sign Up Submit (Gmail/Email + Mandatory Instagram + Optional Snapchat)
       document.getElementById("signupForm").addEventListener("submit", async (e) => {
         e.preventDefault();
         showAuthError("authErrorBox", "");
         const name = document.getElementById("suName").value.trim();
-        const username = normalizeUsername(document.getElementById("suUsername").value);
         const email = document.getElementById("suEmail").value.trim().toLowerCase();
         const password = document.getElementById("suPassword").value;
         const instagram = normalizeSocialHandle(document.getElementById("suInstagram").value, "instagram");
         const snapchat = normalizeSocialHandle(document.getElementById("suSnapchat").value, "snapchat");
 
         if (name.length < 2) return showAuthError("authErrorBox", "Please enter your name (at least 2 characters).");
-        if (!username || !isValidUsername(username)) return showAuthError("authErrorBox", "Choose a valid @username (3-20 characters: letters, numbers, dots, underscores).");
         if (!isValidEmail(email)) return showAuthError("authErrorBox", "Please enter a valid Gmail or email address.");
         if (password.length < 6) return showAuthError("authErrorBox", "Password must be at least 6 characters long.");
         if (!instagram) return showAuthError("authErrorBox", "Instagram username is required to create your OneFlame account.");
@@ -561,13 +2052,11 @@
         try {
           const res = await apiFetch(
             "/auth/register",
-            { method: "POST", body: JSON.stringify({ name, username, email, password, instagram, snapchat }) },
+            { method: "POST", body: JSON.stringify({ name, email, password, instagram, snapchat }) },
             "Could not create your account."
           );
           saveAuthSession(res.token, res.user);
-          playUiTone("celebrate");
-          launchEmberBurst(window.innerWidth / 2, window.innerHeight * 0.5, 40);
-          showToast(`Welcome to OneFlame, @${res.user.username}! 🔥`, "success");
+          showToast(`Welcome to OneFlame, ${res.user.name}!`, "success");
           enterAppAfterAuth();
         } catch (err) {
           showAuthError("authErrorBox", err.message);
@@ -576,17 +2065,50 @@
           btn.textContent = "Create Account & Enter Map";
         }
       });
-// ... existing code ...
-      // Complete Profile Submit
+
+      // Sign In Submit
+      document.getElementById("loginForm").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        showAuthError("authErrorBox", "");
+        const email = document.getElementById("liEmail").value.trim().toLowerCase();
+        const password = document.getElementById("liPassword").value;
+
+        if (!isValidEmail(email) || !password) {
+          return showAuthError("authErrorBox", "Enter both your Gmail/email address and password.");
+        }
+
+        const btn = document.getElementById("btnSubmitLogin");
+        btn.disabled = true;
+        btn.textContent = "Signing in...";
+        try {
+          const res = await apiFetch(
+            "/auth/login",
+            { method: "POST", body: JSON.stringify({ email, password }) },
+            "Could not sign in."
+          );
+          saveAuthSession(res.token, res.user);
+          if (res.user.needsProfile) {
+            showCompleteProfileGate();
+          } else {
+            showToast(`Welcome back, ${res.user.name}!`, "success");
+            enterAppAfterAuth();
+          }
+        } catch (err) {
+          showAuthError("authErrorBox", err.message);
+        } finally {
+          btn.disabled = false;
+          btn.textContent = "Sign In";
+        }
+      });
+
+      // Complete Profile Submit (mandatory Instagram after Google Sign-In)
       document.getElementById("completeProfileForm").addEventListener("submit", async (e) => {
         e.preventDefault();
         showAuthError("completeErrorBox", "");
         const name = document.getElementById("cpName").value.trim();
-        const username = normalizeUsername(document.getElementById("cpUsername").value);
         const instagram = normalizeSocialHandle(document.getElementById("cpInstagram").value, "instagram");
         const snapchat = normalizeSocialHandle(document.getElementById("cpSnapchat").value, "snapchat");
         if (name.length < 2) return showAuthError("completeErrorBox", "Please enter your display name.");
-        if (!username || !isValidUsername(username)) return showAuthError("completeErrorBox", "Choose a valid @username (3-20 characters: letters, numbers, dots, underscores).");
         if (!instagram || !isValidInstagram(instagram)) return showAuthError("completeErrorBox", "Please enter a valid Instagram username (required).");
         if (!isValidSnapchat(snapchat)) return showAuthError("completeErrorBox", "Enter a valid Snapchat username (3–15 chars) or leave blank.");
 
@@ -594,7 +2116,7 @@
         btn.disabled = true;
         btn.textContent = "Saving...";
         try {
-          const res = await apiFetch("/auth/profile", { method: "POST", body: JSON.stringify({ name, username, instagram, snapchat }) }, "Could not save profile.");
+          const res = await apiFetch("/auth/profile", { method: "POST", body: JSON.stringify({ name, instagram, snapchat }) }, "Could not save profile.");
           currentUser = res.user;
           showToast("Profile completed!", "success");
           enterAppAfterAuth();
@@ -616,11 +2138,9 @@
         e.preventDefault();
         showAuthError("profileErrorBox", "");
         const name = document.getElementById("pfName").value.trim();
-        const username = normalizeUsername(document.getElementById("pfUsername").value);
         const instagram = normalizeSocialHandle(document.getElementById("pfInstagram").value, "instagram");
         const snapchat = normalizeSocialHandle(document.getElementById("pfSnapchat").value, "snapchat");
         if (name.length < 2) return showAuthError("profileErrorBox", "Please enter your display name.");
-        if (!username || !isValidUsername(username)) return showAuthError("profileErrorBox", "Username must be 3-20 characters (letters, numbers, dots, underscores).");
         if (!instagram || !isValidInstagram(instagram)) return showAuthError("profileErrorBox", "Instagram username is required and must be valid.");
         if (!isValidSnapchat(snapchat)) return showAuthError("profileErrorBox", "Snapchat username must be 3–15 valid characters (or leave blank).");
 
@@ -628,11 +2148,10 @@
         btn.disabled = true;
         btn.textContent = "Saving...";
         try {
-          const res = await apiFetch("/auth/profile", { method: "POST", body: JSON.stringify({ name, username, instagram, snapchat }) }, "Could not update profile.");
+          const res = await apiFetch("/auth/profile", { method: "POST", body: JSON.stringify({ name, instagram, snapchat }) }, "Could not update profile.");
           currentUser = res.user;
           updateHeaderProfileUI();
           closeModal("modalProfile");
-          playUiTone("success");
           showToast("Profile saved!", "success");
         } catch (err) {
           showAuthError("profileErrorBox", err.message);
@@ -641,132 +2160,323 @@
           btn.textContent = "Save Changes";
         }
       });
-// ... existing code ...
+
+      document.getElementById("btnSignOut").addEventListener("click", () => {
+        closeModal("modalProfile");
+        clearAuthSession(true);
+        showAuthGate("login");
+      });
+
+      // Check-in ETA & Submit
+      document.querySelectorAll(".eta-btn").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          checkinEta = btn.getAttribute("data-eta");
+          document.querySelectorAll(".eta-btn").forEach((x) => {
+            const active = x === btn;
+            x.className = active
+              ? "eta-btn rounded-lg border border-ink bg-ink py-2 text-[11px] font-semibold text-white"
+              : "eta-btn rounded-lg border border-line bg-surface py-2 text-[11px] font-medium text-muted";
+          });
+        });
+      });
+
+      document.getElementById("checkinForm").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const spotId = document.getElementById("checkinSpotId").value;
+        const name = document.getElementById("checkinName").value.trim();
+        if (!name) return;
+        const btn = document.getElementById("btnSubmitCheckin");
+        btn.disabled = true;
+        btn.textContent = "Reserving spot...";
+        try {
           const res = await apiFetch(
             `/spots/${encodeURIComponent(spotId)}/checkin`,
-            { method: "POST", body: JSON.stringify({ name, phone, instagram, eta: checkinEta, bringing: checkinBringing, deviceId: getDeviceId() }) },
-            "Could not send join request."
+            { method: "POST", body: JSON.stringify({ name, eta: checkinEta, bringing: checkinBringing, deviceId: getDeviceId() }) },
+            "Could not reserve spot."
           );
-          recordLocalSpotAction(spotId, "checkedIn");
+          if (res.impact) { impact = res.impact; renderImpact(); }
           closeModal("modalCheckin");
-          playUiTone("celebrate");
-          launchEmberBurst(window.innerWidth / 2, window.innerHeight * 0.55, 42);
-          showToast("Join request sent! Once the host accepts, you'll connect to the bonfire circle. 🔥", "success");
+          showToast("Spot reserved! See you around the fire.", "success");
           await syncData();
-// ... existing code ...
+        } catch (err) {
+          showToast(err.message, "error");
+        } finally {
+          btn.disabled = false;
+          btn.textContent = "Confirm spot";
+        }
+      });
+
+      // Duration buttons
+      document.querySelectorAll(".dur-btn").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          createDuration = Number(btn.getAttribute("data-dur"));
+          document.querySelectorAll(".dur-btn").forEach((x) => {
+            const active = x === btn;
+            x.className = active
+              ? "dur-btn rounded-lg border border-ink bg-ink py-2 text-[11px] font-medium text-white"
+              : "dur-btn rounded-lg border border-line bg-surface py-2 text-[11px] font-medium text-muted";
+          });
+        });
+      });
+
+      // Live Camera Compression (keeps image safely under DynamoDB 400KB item limit)
+      document.getElementById("cPhoto").addEventListener("change", (e) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+          const img = new Image();
+          img.onload = () => {
+            const maxDim = 640;
+            const scale = Math.min(1, maxDim / Math.max(img.width, img.height));
+            const canvas = document.createElement("canvas");
+            canvas.width = Math.max(1, Math.round(img.width * scale));
+            canvas.height = Math.max(1, Math.round(img.height * scale));
+            canvas.getContext("2d").drawImage(img, 0, 0, canvas.width, canvas.height);
+            createPhotoDataUrl = canvas.toDataURL("image/jpeg", 0.65);
+            document.getElementById("photoPreviewImg").src = createPhotoDataUrl;
+            const wrap = document.getElementById("photoPreviewWrap");
+            wrap.classList.remove("hidden");
+            wrap.classList.add("flex");
+          };
+          img.onerror = () => {
+            createPhotoDataUrl = null;
+            document.getElementById("cPhoto").value = "";
+            showToast("Could not read that image. Please try another photo.", "error");
+          };
+          img.src = reader.result;
+        };
+        reader.onerror = () => {
+          showToast("Could not load the selected photo.", "error");
+        };
+        reader.readAsDataURL(file);
+      });
+
+      document.getElementById("btnRemovePhoto").addEventListener("click", () => {
+        createPhotoDataUrl = null;
+        document.getElementById("cPhoto").value = "";
+        const wrap = document.getElementById("photoPreviewWrap");
+        wrap.classList.add("hidden");
+        wrap.classList.remove("flex");
+      });
+
+      // Create Spot Submit -> 500m Merge Radar
+      document.getElementById("createForm").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const title = document.getElementById("cTitle").value.trim();
+        const areaLabel = document.getElementById("cArea").value.trim();
+        if (title.length < 2 || areaLabel.length < 2) {
+          showToast("Please enter both a spot title and an area / landmark.", "error");
+          return;
+        }
+        const startPeople = Number(document.getElementById("cStartPeople").value);
+        const maxCap = Number(document.getElementById("cMaxCap").value);
+        if (startPeople > maxCap) {
+          showToast("Max capacity must be at least equal to people here now.", "error");
+          return;
+        }
         const lat = Number(document.getElementById("cLat").value);
         const lng = Number(document.getElementById("cLng").value);
         if (!Number.isFinite(lat) || !Number.isFinite(lng)) {
-          showToast("Please tap 'Use my GPS' or 'Pick on map' to set your bonfire location.", "error");
+          showToast("Please enter valid latitude and longitude.", "error");
           return;
         }
-// ... existing code ...
-      const activePin = getHostPinForSpot(spot) || unlockedHostPin || "";
-      const isFull = spot.status === "FULL";
-      const allRequests = Array.isArray(spot.incomingGuests) ? spot.incomingGuests : [];
-      const pendingReqs = allRequests.filter((g) => String(g.status || "ACCEPTED").toUpperCase() === "PENDING");
-      const acceptedReqs = allRequests.filter((g) => String(g.status || "ACCEPTED").toUpperCase() === "ACCEPTED");
-      const myHostRatings = spot.myState?.myRatingsGiven || {};
 
-      body.innerHTML = `
-        ${myFiresBar}
-        <div class="rounded-xl border border-line bg-canvas p-3 space-y-1.5">
-          <div class="flex items-start justify-between gap-2">
-            <div class="text-sm font-bold text-ink">${escapeHtml(spot.title)}</div>
-            ${
-              activePin
-                ? `<button id="btnCopyHostPanelPin" type="button" class="shrink-0 rounded-lg border border-line bg-surface px-2 py-0.5 text-[11px] font-bold text-ink tabular-nums hover:bg-canvas">PIN: ${escapeHtml(activePin)} 📋</button>`
-                : ""
-            }
-          </div>
-          <div class="text-xs text-muted">${Number(spot.currentCount)}/${Number(spot.maxCapacity)} people · ${escapeHtml(formatTimeLeft(spot.expiresAt))} · Status: <strong>${escapeHtml(spot.status)}</strong></div>
-          <div class="text-[11px] text-subtle">Guest "Still burning?" pings: ${Number(spot.stillBurningPings || 0)}</div>
-        </div>
+        const wishList = Array.from(document.querySelectorAll(".c-wish:checked")).map((c) => c.value);
+        const payload = {
+          title,
+          areaLabel,
+          vibe: document.getElementById("cVibe").value,
+          accessTier: document.getElementById("cAccess").value,
+          fuelType: document.getElementById("cFuel").value,
+          lat,
+          lng,
+          currentCount: startPeople,
+          maxCapacity: maxCap,
+          durationMinutes: createDuration,
+          wishList: wishList.length ? wishList : ["Dry Wood", "Chai / Cups"],
+          hostNote: document.getElementById("cHostNote").value.trim(),
+          photoUrl: createPhotoDataUrl,
+          deviceId: getDeviceId()
+        };
 
-        <!-- Pending Join Requests (Check Star Rating + Private Phone/IG before Accepting) -->
-        <div class="rounded-xl border border-line bg-surface p-3 space-y-2">
-          <div class="flex items-center justify-between gap-2">
-            <div class="text-xs font-bold text-ink">⏳ Pending Requests (${pendingReqs.length})</div>
-            <span class="rounded-full bg-emerald-50 border border-emerald-200 px-2 py-0.5 text-[10px] font-semibold text-emerald-700">🔒 Phone &amp; IG host-only</span>
-          </div>
-          ${
-            pendingReqs.length
-              ? `<div class="space-y-2 max-h-56 overflow-y-auto slim-scroll pr-0.5">
-                   ${pendingReqs.slice().reverse().map((g) => `
-                     <div class="rounded-xl border border-amber-200 bg-canvas p-2.5 text-xs space-y-2">
-                       <div class="flex items-start justify-between gap-2">
-                         <div>
-                           <div class="font-bold text-ink">${escapeHtml(g.name)} ${g.username ? `<span class="font-semibold text-ember">@${escapeHtml(g.username)}</span>` : ""}</div>
-                           <div class="text-[10px] text-subtle">${escapeHtml(g.eta)} · Bringing: <strong class="text-ink">${escapeHtml(g.bringing)}</strong></div>
-                         </div>
-                         <span class="shrink-0 rounded-lg border border-amber-200 bg-amber-50 px-2 py-0.5 text-[10px] font-bold text-amber-800" title="Behavior rating from previous bonfires">${formatRatingBadge(g.ratingAvg, g.ratingCount)}</span>
-                       </div>
-                       <div class="flex items-center gap-1.5 flex-wrap">
-                         ${g.phone ? `<a href="tel:${encodeURIComponent(g.phone)}" class="inline-flex items-center gap-1 rounded-lg bg-emerald-50 border border-emerald-200 px-2 py-1 text-[11px] font-semibold text-emerald-700 hover:brightness-95">📞 ${escapeHtml(g.phone)}</a>` : ""}
-                         ${g.instagram ? `<a href="${igUrl(g.instagram)}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 rounded-lg bg-pink-50 border border-pink-200 px-2 py-1 text-[11px] font-semibold text-pink-700 hover:brightness-95">IG @${escapeHtml(g.instagram)}</a>` : ""}
-                       </div>
-                       <div class="grid grid-cols-2 gap-1.5 pt-0.5">
-                         <button type="button" data-req-action="accept_guest" data-req-id="${escapeHtml(g.requestId)}" class="rounded-lg bg-emerald-600 py-1.5 text-[11px] font-semibold text-white hover:bg-emerald-700 disabled:opacity-60 transition">✓ Accept</button>
-                         <button type="button" data-req-action="decline_guest" data-req-id="${escapeHtml(g.requestId)}" class="rounded-lg border border-red-200 bg-red-50 py-1.5 text-[11px] font-semibold text-red-700 hover:brightness-95 disabled:opacity-60 transition">✕ Decline</button>
-                       </div>
-                     </div>`).join("")}
-                 </div>`
-              : `<div class="rounded-lg bg-canvas p-2.5 text-[11px] text-subtle">No pending requests right now. New requests will show the member's ⭐ rating, @username, phone number, and Instagram ID here.</div>`
-          }
-        </div>
+        const now = nowSec();
+        const nearby = spots
+          .filter((s) => s.status !== "ENDED" && s.status !== "FULL" && Number(s.expiresAt) > now && Number(s.currentCount) < Number(s.maxCapacity))
+          .map((s) => ({ spot: s, dist: haversineMeters(lat, lng, Number(s.lat), Number(s.lng)) }))
+          .filter((x) => x.dist <= 500)
+          .sort((a, b) => a.dist - b.dist)[0];
 
-        <!-- Accepted Bonfire Circle (Host can rate each member with 1-5 Stars) -->
-        <div class="rounded-xl border border-line bg-surface p-3 space-y-2">
-          <div class="flex items-center justify-between gap-2">
-            <div class="text-xs font-bold text-ink">✅ Joined Circle (${acceptedReqs.length})</div>
-            <span class="text-[10px] font-medium text-subtle">Tap stars to rate behavior</span>
-          </div>
-          ${
-            acceptedReqs.length
-              ? `<div class="space-y-2 max-h-48 overflow-y-auto slim-scroll pr-0.5">
-                   ${acceptedReqs.slice().reverse().map((g) => `
-                     <div class="rounded-xl border border-line bg-canvas p-2.5 text-xs space-y-1.5">
-                       <div class="flex items-center justify-between gap-2">
-                         <span class="font-bold text-ink">${escapeHtml(g.name)} ${g.username ? `<span class="font-medium text-subtle">@${escapeHtml(g.username)}</span>` : ""}</span>
-                         <span class="rounded-lg border border-amber-200 bg-amber-50 px-1.5 py-0.5 text-[10px] font-bold text-amber-800">${formatRatingBadge(g.ratingAvg, g.ratingCount)}</span>
-                       </div>
-                       <div class="flex items-center gap-1.5 flex-wrap">
-                         ${g.phone ? `<a href="tel:${encodeURIComponent(g.phone)}" class="inline-flex items-center gap-1 rounded-lg bg-emerald-50 border border-emerald-200 px-2 py-0.5 text-[10px] font-semibold text-emerald-700">📞 ${escapeHtml(g.phone)}</a>` : ""}
-                         ${g.instagram ? `<a href="${igUrl(g.instagram)}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 rounded-lg bg-pink-50 border border-pink-200 px-2 py-0.5 text-[10px] font-semibold text-pink-700">IG @${escapeHtml(g.instagram)}</a>` : ""}
-                       </div>
-                       ${
-                         g.username
-                           ? `<div class="flex items-center justify-between gap-2 border-t border-line/70 pt-1">
-                                <span class="text-[10px] text-subtle">${myHostRatings[g.username] ? `Rated ★ ${myHostRatings[g.username]}/5` : `Rate @${escapeHtml(g.username)}:`}</span>
-                                ${renderStarRaterHtml(spot.id, g.username, myHostRatings[g.username])}
-                              </div>`
-                           : ""
-                       }
-                     </div>`).join("")}
-                 </div>`
-              : `<div class="rounded-lg bg-canvas p-2.5 text-[11px] text-subtle">No accepted members yet. Accept a pending request above to connect them to your bonfire!</div>`
-          }
-        </div>
+        if (nearby) {
+          pendingCreatePayload = payload;
+          mergeCandidate = nearby.spot;
+          document.getElementById("mergeCandidateCard").innerHTML = `
+            <div class="font-bold text-ink">${escapeHtml(nearby.spot.title)}</div>
+            <div class="text-muted">${escapeHtml(nearby.spot.areaLabel)} · <strong>${Math.round(nearby.dist)} m away</strong></div>
+            <div class="text-subtle">${Number(nearby.spot.currentCount)}/${Number(nearby.spot.maxCapacity)} spots filled · ${escapeHtml(formatTimeLeft(nearby.spot.expiresAt))}</div>`;
+          closeModal("modalCreate");
+          openModal("modalMerge");
+          return;
+        }
 
-        <div class="grid grid-cols-2 gap-2">
-<!-- ... existing code ... -->
-      body.querySelectorAll("[data-hact]").forEach((btn) => {
-        btn.addEventListener("click", () => {
-          const action = btn.getAttribute("data-hact");
-          const allBtns = Array.from(body.querySelectorAll("[data-hact], [data-req-action]"));
-          executeHostAction(spot, action, activePin, btn, allBtns);
-        });
+        const btn = document.getElementById("btnSubmitCreate");
+        btn.disabled = true;
+        btn.textContent = "Listing spot...";
+        try {
+          await publishSpot(payload);
+        } catch (err) {
+          showToast(err.message, "error");
+        } finally {
+          btn.disabled = false;
+          btn.textContent = "Check nearby fires & list spot";
+        }
       });
 
-      body.querySelectorAll("[data-req-action]").forEach((btn) => {
-        btn.addEventListener("click", () => {
-          const action = btn.getAttribute("data-req-action");
-          const requestId = btn.getAttribute("data-req-id");
-          const allBtns = Array.from(body.querySelectorAll("[data-hact], [data-req-action]"));
-          executeHostAction(spot, action, activePin, btn, allBtns, { requestId });
-        });
+      document.getElementById("btnMergeJoin").addEventListener("click", async (ev) => {
+        const btn = ev.currentTarget;
+        btn.disabled = true;
+        try {
+          closeModal("modalMerge");
+          const data = await apiFetch("/impact/merge", { method: "POST", body: JSON.stringify({ deviceId: getDeviceId() }) }, "Could not record merge.").catch(() => null);
+          if (data?.impact) { impact = data.impact; renderImpact(); }
+          if (mergeCandidate) {
+            selectSpot(mergeCandidate.id, true);
+            openCheckinModal(mergeCandidate);
+            showToast("Merged with existing fire — ~2 kg wood saved!", "success");
+          }
+        } finally {
+          btn.disabled = false;
+        }
       });
 
-      bindStarRatingButtons(body);
+      document.getElementById("btnMergeStartAnyway").addEventListener("click", async (ev) => {
+        if (!pendingCreatePayload) return;
+        const btn = ev.currentTarget;
+        btn.disabled = true;
+        btn.textContent = "Listing spot...";
+        try {
+          await publishSpot(pendingCreatePayload);
+        } catch (err) {
+          showToast(err.message, "error");
+        } finally {
+          btn.disabled = false;
+          btn.textContent = "Start new fire anyway";
+        }
+      });
+
+      // Copy Host PIN (iframe-safe document.execCommand)
+      document.getElementById("btnCopyPin").addEventListener("click", () => {
+        const pin = document.getElementById("createdPinDisplay").textContent.trim();
+        const ta = document.createElement("textarea");
+        ta.value = pin;
+        document.body.appendChild(ta);
+        ta.select();
+        try {
+          document.execCommand("copy");
+          showToast("PIN copied!", "success");
+        } catch (_) {
+          showToast(`Your PIN is ${pin}`);
+        }
+        ta.remove();
+      });
+
+      document.getElementById("btnOpenHostAfterCreate").addEventListener("click", () => {
+        closeModal("modalCreated");
+        document.getElementById("hostPinInput").value = unlockedHostPin || "";
+        renderHostPanelBody();
+        openModal("modalHost");
+      });
+
+      // Host Unlock Form
+      document.getElementById("hostUnlockForm").addEventListener("submit", (e) => {
+        e.preventDefault();
+        unlockHostByPin(document.getElementById("hostPinInput").value.trim());
+      });
     }
-// ... existing code ...
+
+    async function unlockHostByPin(pin) {
+      if (!pin) return;
+      const btn = document.getElementById("btnHostUnlock");
+      btn.disabled = true;
+      btn.textContent = "Checking...";
+      try {
+        const res = await apiFetch("/host/lookup", { method: "POST", body: JSON.stringify({ pin }) }, "No active spot found for that PIN.");
+        unlockedHostPin = pin;
+        unlockedHostSpotId = res.spot.id;
+
+        // Upsert the unlocked spot into local state so Host Panel always renders fresh controls immediately
+        const idx = spots.findIndex((s) => s.id === res.spot.id);
+        if (idx >= 0) spots[idx] = res.spot;
+        else spots.unshift(res.spot);
+
+        renderList();
+        renderMapMarkers();
+        renderHostPanelBody();
+        showToast(`Unlocked ${res.spot.title}`, "success");
+      } catch (err) {
+        showToast(err.message, "error");
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "Unlock";
+      }
+    }
+
+    /* =====================================================================
+       BOOT SEQUENCE
+       ===================================================================== */
+    async function initApp() {
+      initMap();
+      bindEvents();
+      initOptionalGoogleSignIn();
+
+      // Load initial spots & AQI in background so map is ready behind the gate
+      syncData();
+      fetchLiveAqi(DEFAULT_CENTER.lat, DEFAULT_CENTER.lng);
+
+      // Update countdown timers live every 10 seconds
+      setInterval(() => {
+        if (spots.length) {
+          renderList();
+          if (selectedSpotId) {
+            const now = nowSec();
+            const active = spots.find((s) => s.id === selectedSpotId);
+            if (active && (active.status === "ENDED" || Number(active.expiresAt) <= now)) {
+              selectedSpotId = null;
+              renderSidebarMode();
+            } else if (active) {
+              const timerEl = document.getElementById("detailTimeLeft");
+              if (timerEl) timerEl.textContent = formatTimeLeft(active.expiresAt);
+            }
+          }
+        }
+      }, 10000);
+
+      // Refresh live AWS data every 30 seconds once signed in
+      setInterval(() => {
+        if (currentUser && !document.hidden) syncData();
+      }, 30000);
+
+      // Verify existing session token, or show the required Auth Gate
+      if (authToken) {
+        try {
+          const res = await apiFetch("/auth/me", { method: "POST", body: JSON.stringify({}) }, "Session expired.");
+          currentUser = res.user;
+          updateHeaderProfileUI();
+          if (currentUser.needsProfile) {
+            showCompleteProfileGate();
+          } else {
+            setTimeout(() => map && map.invalidateSize(), 150);
+          }
+        } catch (_) {
+          clearAuthSession(false);
+          showAuthGate("login");
+        }
+      } else {
+        showAuthGate("signup");
+      }
+    }
+
+    window.addEventListener("load", initApp);
+  </script>
+</body>
+</html>
