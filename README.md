@@ -1,78 +1,139 @@
 OneFlame
+
 One shared community bonfire instead of ten small smoky ones.
-Live App: https://oneflame.amplify.app  
+
+Live App: https://oneflame.amplify.app
+
+GitHub Repo: https://github.com/krishn-agr/oneflame
+
 Built for: WeMakeDevs Winter Hacks (AWS)
----
+
+AWS Region: ap-southeast-2 (Sydney)
+
 The Problem
-During peak North Indian winter evenings—especially around Christmas and New Year—dozens of small, separate bonfires get lit within the same neighborhood, campus, or residential block. Many burn wet wood or trash, worsening already hazardous winter air quality (AQI 200–400+), while neighbors looking for warmth or company have no real-time way to know where a safe, active bonfire already exists.
+
+During peak North Indian winter evenings—especially around Christmas and New Year—dozens of small, uncoordinated bonfires get lit within the same neighborhood, campus, or residential block. Many burn wet wood or trash, worsening already hazardous winter air quality (AQI 200–400+), while neighbors looking for warmth or company have no real-time way to know where a safe, active bonfire already exists.
+
 The Solution
-OneFlame is a real-time, location-aware community bonfire map that encourages neighbors to merge before they light. Instead of starting a new fire every 200 meters, residents can discover verified nearby bonfires, check capacity and remaining burn time, reserve a spot in 3 taps, and coordinate clean fuel or chai—cutting wood consumption and smoke by an estimated ~70% per avoided fire.
----
+
+OneFlame is a real-time, location-aware community bonfire map that encourages neighbors to merge before they light. Instead of starting a new fire every 200 meters, residents can discover verified nearby bonfires, check capacity and remaining burn time, request host approval to join, and coordinate clean fuel or chai—turning cold evenings into warmer, safer, and cleaner community gatherings.
+
 Key Features
-500m "Merge Before You Light" Radar: When a user tries to list a new bonfire, OneFlame automatically calculates Haversine distance against active spots within 500 meters and prompts them to join an existing nearby fire instead.
-Live Impact Tracker: Tracks community Fires Avoided, Wood Saved (kg) (~2 kg dry wood per avoided fire), and Estimated CO₂ Prevented (kg) (~1.7 kg CO₂ per kg dry wood).
-Real-Time AQI & High-Smog Mode: Fetches live air quality via the Open-Meteo Air Quality API and automatically activates a calm High-Smog advisory banner when local AQI reaches poor levels ($\ge 200$).
-Live GPS & Interactive Map: Displays active, ending-soon, and full spots on a clean map with real-time browser GPS ("Locate me" + "Use my GPS" pin drop) and automatic distance sorting.
-3-Tap Guest Check-In (No Account Needed): Guests enter a first name, ETA, and optional contribution from the host's wish list (e.g., Dry Wood, Chai/Cups, Peanuts, Guitar). Spots auto-lock as Full when capacity is reached and offer a 1-tap "Jump to nearest open fire" button.
-Community Trust & Anti-Fake Protection:
-Live camera snapshot capture (no gallery uploads).
-Guest "Still burning?" pings and "I'm here — it's real" community verification.
-2-strike auto-removal when two users flag "No fire here".
-Automatic expiry timers so stale bonfires disappear cleanly from the map.
-PIN-Protected Host Panel: Hosts receive a 4-digit PIN upon listing a spot to confirm burn status (`Yes, 1+ hr left`, `Ending in 20 mins`), extend duration (`+30 mins`), toggle capacity (`Mark Full / Reopen`), or end the fire early.
----
+
+500m "Merge Before You Light" Radar: Automatically checks Haversine distance against active spots within 500 meters when creating a new bonfire and nudges users to join an existing nearby fire instead.
+
+Real-Time Live Impact Indicator: Calculates Active Fires, Fires Avoided, Wood Saved (kg) (~2 kg/hr per avoided fire), and Estimated CO₂ Prevented (kg) (~1.7 kg CO₂ per kg wood) strictly from bonfires burning right now—resetting automatically when fires end.
+
+Accounts, Unique @username & Social Identity:
+
+Gmail/email registration and login with salted PBKDF2-HMAC-SHA256 password hashing and 30-day HMAC-SHA256 signed session tokens.
+
+Unique public @username claim, mandatory Instagram username, and optional Snapchat username.
+
+Always-visible My Account panel showing @username, live community star rating, socials, and active hosted bonfires.
+
+Optional Continue with Google OAuth 2.0 support built in.
+
+Host-Only Private Join Requests & Auto Host Panel:
+
+Guests tapping I'm Coming submit their Phone Number and Instagram ID—strictly visible only to the host.
+
+Hosted fires link directly to the creator's account for automatic Host Panel access (plus a backup 4-digit Host PIN).
+
+Hosts inspect pending requesters' @username, star rating, private phone, and Instagram before clicking Accept or Decline.
+
+2/2 Mutual-Exclusive Community Trust & Anti-Fake Checks:
+
+Both Real fire (2/2) and No real fire (2/2) require 2 confirmations.
+
+Voting on one immediately locks out the opposite button (0 attempts left).
+
+Spots reaching 2/2 "No real fire" flags are automatically removed from the map.
+
+Star-Only Member Reviews (1–5 Stars):
+
+Connected bonfire circle members (Host + Accepted guests) can rate each other 1 to 5 stars by @username—zero chat clutter.
+
+Live average ratings carry over to future join requests and host cards.
+
+Interactive Map, AQI & Cozy Experience:
+
+Leaflet.js + OpenStreetMap with crisp Streets and Night modes, live GPS (Locate me / Use my GPS), Pick on map, 500m Radar overlay, and Fit all fires.
+
+Live AQI & High-Smog Advisory powered by Open-Meteo Air Quality API.
+
+Cozy Winter Night / Warm Day theme toggle, subtle Web Audio UI chimes, optional Fire Crackle ambience, and one-tap Google Maps Directions.
+
 AWS Serverless Architecture
-OneFlame runs 100% serverlessly on AWS with zero dedicated servers to manage:
-```text
-Browser (HTML / Tailwind CSS / Leaflet.js / Live GPS)
-        │
-        ├──▶ AWS Amplify Hosting (CI/CD auto-deployed from GitHub)
-        │
-        ├──▶ Open-Meteo Air Quality API (Live AQI)
-        │
-        └──▶ Amazon API Gateway (HTTP API, CORS enabled)
-                     │
-                     ▼
-             AWS Lambda (Python 3.12 — lambda_function.py)
-                     │
-                     ▼
-             Amazon DynamoDB (Table: OneFlameSpots + TTL auto-cleanup)
-```
-AWS Services Used
-Service	Role in OneFlame
-AWS Amplify	Hosts the static frontend (`index.html`) with automatic HTTPS (required for browser Live GPS) and GitHub CI/CD via `amplify.yml`.
-Amazon API Gateway (HTTP API)	Exposes low-latency REST routes (`GET /spots`, `POST /spots`, `/checkin`, `/ping`, `/verify`, `/flag`, `/host-action`, `/host/lookup`, `/impact/merge`).
-AWS Lambda (Python 3.12)	Runs stateless serverless API logic, input validation, PIN verification, capacity locks, 2-strike auto-removal, and impact calculations.
-Amazon DynamoDB	Stores active bonfire spots, incoming guest lists, flags, and community merge counters with automatic TTL expiration.
----
+
+OneFlame runs 100% serverlessly on AWS with zero idle servers to manage:
+
+AWS Amplify: Hosts index.html with automatic HTTPS (required for browser Live GPS) and GitHub CI/CD via amplify.yml.
+
+Amazon API Gateway (HTTP API): Low-latency REST routing (ANY /{proxy+}) with CORS enabled for all /auth/*, /spots/*, /host/*, and /impact/* routes.
+
+AWS Lambda (Python 3.12): Runs all backend logic—PBKDF2 hashing, HMAC session tokens, 500m merge math, host-only join requests, 2/2 voting, 1–5 star reviews, and real-time impact calculations.
+
+Amazon DynamoDB: Single-table NoSQL storage (OneFlameSpots) for active bonfires, join requests, user profiles (__USER__#), unique usernames (__USERNAME__#), rating maps, and TTL auto-cleanup.
+
 Repository Structure
-```text
-oneflame/
-├── index.html           # Complete responsive frontend (UI, Leaflet map, Live GPS, AWS API client)
-├── lambda_function.py   # AWS Lambda Python 3.12 backend connected to DynamoDB
-├── amplify.yml          # AWS Amplify static deployment build spec
-└── README.md            # Project documentation
-```
----
+
+index.html — Complete responsive frontend (UI, Leaflet map, Auth Gate, Host Panel, AWS API client)
+
+lambda_function.py — AWS Lambda Python 3.12 backend connected to Amazon DynamoDB
+
+amplify.yml — AWS Amplify static deployment build spec
+
+README.md — Project documentation
+
 API Endpoints
-Method	Endpoint	Description
-`GET`	`/health`	Service health check
-`GET`	`/spots`	Fetch active non-expired spots + live impact totals
-`POST`	`/spots`	Create a new bonfire spot and receive a 4-digit Host PIN
-`POST`	`/spots/{id}/checkin`	3-tap guest check-in with automatic capacity lock
-`POST`	`/spots/{id}/ping`	Send a "Still burning?" ping to the host
-`POST`	`/spots/{id}/verify`	Mark a spot as community verified
-`POST`	`/spots/{id}/flag`	Flag "No fire here" (auto-removes at 2 flags)
-`POST`	`/spots/{id}/host-action`	PIN-protected host updates (`confirm_1hr`, `ending_20m`, `extend_30m`, `toggle_full`, `end_fire`)
-`POST`	`/host/lookup`	Unlock the Host Panel using a 4-digit PIN
-`POST`	`/impact/merge`	Increment the community avoided-fire counter on 500m merge
----
+
+GET /health — Service health check
+
+POST /auth/register — Create account (email, password, unique @username, mandatory IG, optional Snap)
+
+POST /auth/login — Sign in with email and password
+
+POST /auth/google — Optional Google Sign-In ID token verification
+
+GET / POST /auth/me — Fetch signed-in user profile and live star rating
+
+POST /auth/profile — Update display name, @username, IG, and Snap
+
+GET /spots — Fetch active non-expired spots + live burning impact (auto-seeds 4 demo spots if empty)
+
+POST /spots — Create a new bonfire spot (returns auto-linked Host PIN)
+
+POST /spots/{id}/checkin — Send private host-only join request (Phone + IG)
+
+POST /spots/{id}/ping — Send a "Still burning?" ping (once per user)
+
+POST /spots/{id}/verify — Confirm "Real fire" (2/2 required; mutually exclusive with flag)
+
+POST /spots/{id}/flag — Report "No real fire" (2/2 auto-removes; mutually exclusive with verify)
+
+POST /spots/{id}/host-action — Host controls (accept_guest, decline_guest, confirm_1hr, ending_20m, extend_30m, toggle_full, end_fire)
+
+POST /spots/{id}/rate — Submit 1–5 star rating for a connected member by @username
+
+POST /host/lookup — Unlock Host Panel by 4-digit PIN
+
+POST /impact/merge — Return live burning impact on 500m merge
+
 Quick Demo Guide (For Judges)
-Open https://oneflame.amplify.app and verify the green Live AWS badge in the top-left header.
-Click Locate me on the map to enable Live GPS and calculate distances from your location.
-Click any active bonfire → click I'm Coming → complete the 3-tap check-in → refresh the page to confirm persistence in Amazon DynamoDB.
-Click + List a Spot and drop a pin near an existing active fire to trigger the 500m Merge Before You Light radar.
-Click Host Panel and unlock with your newly generated 4-digit PIN (or demo PIN `4821` if seeded spots are active) to test live host updates.
----
+
+Open https://oneflame.amplify.app and confirm the green Live AWS badge.
+
+Create an account (Gmail, unique @username, mandatory Instagram) or sign in.
+
+Click Locate me to enable Live GPS and toggle Night Mode or 500m Radar.
+
+Click + List a Spot, place a pin using Use my GPS or Pick on map, and launch a bonfire (it auto-links to your account with Your Fire and a 4-digit PIN).
+
+From a second account, tap I'm Coming to send a private join request (Phone + IG), then accept it from the host's Host Panel.
+
+Test 2/2 community checks and rate connected members 1–5 stars inside the Bonfire Circle.
+
 License
+
 MIT License — built for community warmth and cleaner winter air.
